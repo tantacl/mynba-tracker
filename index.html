@@ -115,7 +115,7 @@ table.dmk td{vertical-align:top}table.dmk tr.click:focus-visible td{outline:2px 
 .sec.shut>:not(.sech){display:none!important}.sec.shut>.sech .btns,.sec.shut>.sech>button:not(.chev),.sec.shut>.sech>a{display:none}
 button.chev{all:unset;box-sizing:border-box;display:inline-block;cursor:pointer;width:20px;height:16px;margin-left:6px;vertical-align:baseline;position:relative;opacity:.65}button.chev::before{content:"";position:absolute;left:6px;top:4px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.sec.shut button.chev::before{transform:rotate(-45deg);left:4px}
 .sech:hover .chev{opacity:1}button.chev:focus-visible{outline:2px solid currentColor;outline-offset:1px;border-radius:4px}.tnc>.sec+.sec{margin-top:14px}.tnc>.sec.shut>h3{margin-bottom:0}
-.pinj{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 14px}.pinj .head{margin:0;align-items:center;flex-wrap:nowrap}.pinj .feed{margin-top:4px}
+.pinj{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:16px 0 0}.pinj .head{margin:0;align-items:center;flex-wrap:nowrap}.pinj .feed{margin-top:4px}
 .divt{margin-bottom:18px}.divt h3,.divt h3 .hlink{color:var(--cc)}
 .dtab{table-layout:fixed;min-width:640px}.dtab col.c-wl{width:60px}.dtab col.c-dir{width:116px}.dtab col.c-n{width:43px}.dtab td{white-space:nowrap}
 .dtab th{white-space:normal;vertical-align:bottom;line-height:1.1}.dtab td.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dtab td.dirc{white-space:nowrap;font-size:12.5px}
@@ -1754,11 +1754,11 @@ function playerCard(id){const p=pAt(id);if(!p)return;const snapV=!!snapFor(SZ())
   openModal(`<div class="head" style="margin-bottom:10px"><div class="phd"><img class="pimg" data-pimg="${esc(bare(p.name))}" alt="" width="96" height="96" hidden><div><h2 style="margin:0">${esc(p.name)}</h2><p class="muted">${esc(p.pos||'')} · ${tLink(p.team||'FA')} · Potential ${potMask('p:'+id,p.pot)}${p.contract?' · '+esc(p.contract):''}</p></div></div><div class="sumrow" style="margin:0"><div><b class="${ovrCls(+p.ovr)}">${esc(p.ovr||'—')}</b><span>Overall</span></div>${t&&t.fg!=null?`<div><b>${t.fg}</b><span>Shot tend.</span></div><div><b>${t.tp}</b><span>3PT tend.</span></div>`:''}</div></div>
   ${snapV?`<p class="legend" style="margin:0 0 10px">Team, ratings, badges and contract as saved when ${esc(SZ())} ended. Edit changes his current details.</p>`:''}
   ${p.notes?`<div class="pnote"><b>Player Note</b><p>${esc(p.notes)}</p></div>`:''}
-  ${plInj(p,id)}
   ${gsFeature(p,id)}
   ${Object.keys(p.r||{}).length?`<div class="attrs conf-${tm?tm.conf:'R'}">${AG.map(([g,ks])=>`<div class="ag"><h4>${g}</h4>${ks.filter(k=>(p.r||{})[k]!=null).map(k=>`<div><span>${esc(AL[k]||k)}</span><b class="${rCls(+p.r[k])}">${esc(p.r[k])}</b></div><div class="bar" aria-hidden="true"><i style="width:${clamp(+p.r[k]||0,0,99)}%"></i></div>`).join('')}</div>`).join('')}${hzBlock(p)}</div>`:hzOk(hzOf(p))?`<p class="muted">No attribute ratings stored for this player.</p><div class="attrs">${hzBlock(p)}</div>`:'<p class="muted">No attribute ratings stored for this player.</p>'}
   ${b.length?`<h3 style="margin:16px 0 8px">Badges</h3><div class="chips">${b.map(([n,v])=>`<span class="tag b-${esc(v)}">${esc(n)}</span>`).join('')}</div>`:''}
-  ${t?`<h3 style="margin:16px 0 8px">Per-36 and suggested tendencies</h3>${statLine(t)}`:''}
+  ${plInj(p,id)}
+  ${t?`<h3 class="nocap" style="margin:16px 0 8px">Per-36 and Suggested Tendencies</h3>${statLine(t)}`:''}
   ${gsFull(p)}${gsPrior(p,id)}
   ${(p.hist||[]).length>1?`<p class="legend">Overall history: ${p.hist.slice(-8).map(h=>`${esc(h.ovr)} (${esc(h.d)})`).join(' · ')}</p>`:''}
 
@@ -2606,7 +2606,7 @@ function injLog(f){const q=norm(f.q);if(f.type&&f.type!=='Injury')return '';cons
   return `<div class="card" style="margin-bottom:16px"><div class="head" style="margin-bottom:10px;align-items:flex-start;flex-wrap:nowrap"><h2>Notable Injuries <span class="muted small">${xs.length}</span></h2><button class="ghost sm" data-act="injEdit" data-team="${esc(f.team||'')}">Log Injury</button></div>${xs.length?injItems(xs,true):'<p class="muted">No injuries logged here.</p>'}</div>`}
 /* the player card's injuries: this player's own, matched by id, or by name for older entries without one */
 function plInj(p,id){const xs=injAll().filter(x=>x.pid&&S.players[x.pid]?x.pid===id:bare(x.player)===bare(p.name)).sort(injSort),from=` data-pid="${esc(id)}"`;
-  return `<div class="pinj"><div class="head"><h3>Injuries${xs.length?'':' <span class="muted small">None logged</span>'}</h3><button class="ghost sm" data-act="injEdit"${from}>Log Injury</button></div>${xs.length?injItems(xs,true,from):''}</div>`}
+  return `<div class="pinj"><div class="head"><h3>Injury history${xs.length?'':' <span class="muted small">None logged</span>'}</h3><button class="ghost sm" data-act="injEdit"${from}>Log Injury</button></div>${xs.length?injItems(xs,true,from):''}</div>`}
 /* opened from a team page (data-ro), the player list holds only that team's roster; opened from a player card (data-pid), it starts with him filled in and goes back to his card */
 const injNames=code=>roster(code).map(p=>p.name).filter(Boolean).sort().map(n=>`<option value="${esc(n)}"></option>`).join('');
 A.injEdit=d=>{if(!guard())return;const pl=d.pid&&pAt(d.pid),x=d.id?S.injuries[d.id]||{}:{player:pl?pl.name:'',team:pl?(pl.team&&pl.team!=='FA'?pl.team:''):d.team||'',season:SZ()},pid=pl?esc(d.pid):'';
