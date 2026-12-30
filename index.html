@@ -23,6 +23,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f0d15);--ink:light-dark(#16131d,#eeebf4);--mut:light-dark(#605b6d,#a8a2b6);--card:light-dark(#f5f3f8,#191620);--line:light-dark(#dfdbe7,#2d2938);--rh:light-dark(#5a2ecf,#a487ff);--fo:light-dark(#c9430f,#ff8752);--rhf:#4a22b5;--fof:#b23a0c;--hi:light-dark(#fff0b3,#3b3213);--gold:#f3c623;--goldink:light-dark(#8a6a00,#f3c623);--mast:#16131d;--up:light-dark(#11783c,#55d48f);--down:light-dark(#b3261e,#ff7d74)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,h4{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
 h1{font-size:clamp(32px,4vw,44px);font-weight:800}h2{font-size:23px;font-weight:700}h3{font-size:19px;font-weight:700}h4{font-size:15px;font-weight:700;color:var(--mut)}
@@ -242,7 +243,7 @@ table.picks .mk{font-size:10px;font-weight:700;vertical-align:super;color:var(--
 /* players */
 .attrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .ag h4{margin-bottom:4px}.ag div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:2px 0;font-size:14px}
-.bar{height:4px;background:var(--line);border-radius:2px;margin-top:-1px}.bar i{display:block;height:100%;border-radius:2px;background:var(--cc,var(--rh))}
+.bar,.ag .bar{display:block;padding:0;border:0;height:4px;background:var(--line);border-radius:2px;margin:-1px 0 3px;overflow:hidden}.bar i{display:block;height:100%;border-radius:2px;background:var(--cc,var(--rh))}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chipsx{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
 .chipsx button{flex:none;background:var(--card);color:inherit;border-color:var(--line)}.chipsx button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -258,6 +259,7 @@ html:has(#modal:not([hidden])){overflow:hidden}
 @media(max-width:600px){.rsx table{font-size:13px}.rsx td,.rsx th{padding:6px 5px}.rsx td.nm{max-width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rsx td.nm b{font-weight:600}}.modal{overscroll-behavior:contain}
 .sheet{background:var(--bg);width:min(760px,100%);max-height:92vh;overflow:auto;overscroll-behavior:contain;border-radius:16px 16px 0 0;padding:20px max(3vw,16px) 0}
 .sheet.wide{width:min(1100px,100%)}
+.dq{position:fixed;inset:0;z-index:2;background:rgb(10 8 16/.55);display:flex;align-items:center;justify-content:center;padding:16px}.dq>div{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(400px,100%);box-shadow:0 14px 40px rgb(0 0 0/.4)}.dq h3{margin-bottom:6px}.dq .btns{justify-content:flex-end;margin-top:14px}
 @media(min-width:700px){.modal{align-items:center;padding:20px}.sheet{border-radius:16px}}
 .sheet h2{margin-bottom:14px}
 .fld{display:grid;gap:4px;margin-bottom:12px}.fld>span{font-size:13.5px;color:var(--mut);font-weight:600}
@@ -266,6 +268,7 @@ html:has(#modal:not([hidden])){overflow:hidden}
 fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:10px 12px}legend{font-size:13.5px;color:var(--mut);font-weight:600;padding:0 4px}
 .mvr{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
 .chk{display:flex;gap:10px;align-items:center;min-height:42px}.chk input{width:20px;height:20px;min-height:0;flex:none}
+.nmq{scroll-margin:90px 0;border:1px solid var(--gold);background:var(--hi);border-radius:10px;padding:12px;margin:0 0 12px}.nmq p{margin:0 0 8px}.nmq small{font-weight:500;opacity:.75;font-size:12.5px}
 .steps{padding-left:22px;margin:0 0 14px;display:grid;gap:4px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,180%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:30;max-width:92vw;font-weight:500}
 .toast:not(.on){visibility:hidden;transition:transform .25s,visibility 0s .25s}.toast.on{transform:translate(-50%,0)}
@@ -1309,6 +1312,20 @@ function tend(name){const L=statSets();if(!L.length)return null;const k=bare(nam
   return {a,b,cur:c.label,prev:pv&&pv.label,fga,tpa,blend,fg:Math.min(100,Math.round(fga*10/2)),tp:clamp(Math.round(1+(tpa-0.4)*(98/9.5)),1,99)}}
 const TEND_GP=40,TEND_TXT='Shot = FGA/36 × 10 ÷ 2, at most 100. 3PT = 1 + (3PA/36 − 0.4) × 98 ÷ 9.5, kept between 1 and 99. Under 40 games this season, both seasons are blended by games played; with no games yet, last season is used.';
 /* draft picks */
+/* finding a player from what was typed: the full name ("Obi Toppin"), or an initial and last name the way trades are written ("D Gafford", "Da. Mitchell").
+   Two players who fit the same initial are told apart by the teams given; if that doesn't settle it, both come back as candidates. */
+let NIX=null,NIXk=null;
+function nix(){if(NIXk!==S.players||!NIX){NIXk=S.players;const by=new Map(),last=new Map();Object.entries(S.players).forEach(([id,p])=>{const b=bare(p.name);if(!b)return;const o={...p,id,_b:b},i=b.indexOf(' ');by.set(b,o);if(i>0){const l=b.slice(i+1);if(last.has(l))last.get(l).push(o);else last.set(l,[o])}});NIX={by,last}}return NIX}
+function whoIs(n,teams){const X=nix(),b=bare(n),hit=X.by.get(b);if(hit)return {p:hit,c:[hit]};const m=/^([a-z]{1,3}) (.+)$/.exec(b);if(!m)return {p:null,c:[]};
+  let c=(X.last.get(m[2])||[]).filter(p=>p._b.startsWith(m[1]));if(c.length>1&&teams&&teams.length){const t=c.filter(p=>teams.includes(p.team));if(t.length)c=t}return {p:c.length===1?c[0]:null,c}}
+/* how many letters apart two names are, counting a swapped pair as one */
+function nameDist(a,b){const n=a.length,m=b.length,d=Array.from({length:n+1},(_,i)=>[i]);for(let j=0;j<=m;j++)d[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const k=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+k);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[n][m]}
+/* up to three players a name that isn't in the league was probably meant to be */
+function closeNames(n,teams){const w=whoIs(n,teams);if(w.c.length)return w.c.slice(0,4);const q=bare(n);if(q.length<3)return [];const X=nix(),one=!q.includes(' '),out=[];
+  X.by.forEach(p=>{const l=p._b.slice(p._b.indexOf(' ')+1);let d=nameDist(q,p._b);if(one||/^[a-z]{1,2} /.test(q)){const ql=one?q:q.slice(q.indexOf(' ')+1);if(one||p._b[0]===q[0])d=Math.min(d,nameDist(ql,l)+(one?0:.5))}
+    const lim=Math.max(1,Math.min(4,Math.floor(q.length*.3)));if(d<=lim)out.push({p,d:d-(teams&&teams.includes(p.team)?.5:0)-(+p.ovr||0)/1000})});
+  return out.sort((a,b)=>a.d-b.d).slice(0,3).map(x=>x.p)}
 function pickRows(){const out=[];Object.values(S.picks).forEach(d=>(d.rows||[]).forEach((r,i)=>out.push({...r,year:d.year,i})));return out}
 function picksOwned(code){return pickRows().filter(p=>p.owner===code||(p.swapWith===code)).sort((a,b)=>a.year-b.year||a.r-b.r)}
 
@@ -1796,6 +1813,13 @@ function rich(t){const inl=x=>x.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replac
 function feedItem(kind,x){const f=meta().focus,k=kind==='tx'?x.type:x.cat;
   const body=x.parts&&x.parts.length?`<ul class="tl">${x.parts.map(p=>`<li><b>${esc(p.team?tshort(p.team):'?')}</b> receive ${esc(p.gets)}</li>`).join('')}</ul>${x.note?`<div class="rt small muted">${rich(rcvFix(x.note))}</div>`:''}`:`<div class="rt">${rich(kind==='tx'?rcvFix(x.text):x.text)}</div>`;
   return `<li class="fi${x.star?' star':''}"><span class="badge k-${kslug(k||'other')}">${esc(k||'Other')}</span><div>${body}<small>${[x.date,x.season].filter(Boolean).map(esc).join(' · ')} ${(x.teams||[]).map(c=>`<span class="tchip${c===f?' f':''}">${esc(c)}</span>`).join('')}</small></div><button class="ghost sm" data-act="edit-${kind}" data-id="${esc(x.id)}">Edit</button></li>`}
+/* the pieces of what a team received: "B Lopez + 2025 1st Swap (Best, HOU)" → two items; separators inside brackets don't count */
+function getsItems(s){const out=[];let cur='',dep=0;const t=String(s||''),push=()=>{const x=cur.trim();cur='';if(!x)return;if(/^(jr|sr|ii|iii|iv)\.?$/i.test(x)&&out.length)out[out.length-1]+=' '+x;else out.push(x)};
+  for(let i=0;i<t.length;i++){const c=t[i];if(c==='('||c==='[')dep++;else if(c===')'||c===']')dep=Math.max(0,dep-1);if(!dep&&(c==='+'||c===','||c===';'||c==='&'||c==='\n')){push();continue}
+    if(!dep&&/^\s+and\s/i.test(t.slice(i,i+5))&&/^\s+and\s+/i.exec(t.slice(i))){push();i+=/^\s+and\s+/i.exec(t.slice(i))[0].length-1;continue}cur+=c}push();return out}
+const NOTPL=/\d|\bpicks?\b|\bcash\b|\bswaps?\b|\bexception|\bTP?E\b|\brights\b|\bconsideration|\bfuture\b|\bprotected\b|\bround(er)?\b|\bmillion\b|\bnothing\b/i;
+/* everything a transaction can be found by: its words, the full names behind "D Gafford", and its teams' names */
+function txHay(x){const T=x.teams||[];return norm([x.text,x.note,x.date,...(x.parts||[]).flatMap(p=>[p.gets,...getsItems(p.gets).filter(i=>!NOTPL.test(i)).flatMap(i=>whoIs(i,T).c.map(q=>q.name))]),...(x.moves||[]).map(m=>m.p),...T.map(tn)].join(' '))}
 function feedFilter(kind){return V[kind]||(V[kind]={season:SZ(),team:'',type:'',q:''})}
 function vFeed(kind){const isTx=kind==='tx',f=feedFilter(kind);
   return `<div class="in pad">${needData()}<div class="head"><div><h1>${isTx?'Transactions':'League log'}</h1><p class="muted">${isTx?'Trades, signings and extensions, and coaching notes. List the players who move and rosters update for you.':'Injuries, milestones, awards and Hall of Fame news: the running story of your league. Star the big ones to pin them on the HQ page.'}</p></div><button data-act="new-${kind}">${isTx?'Log a transaction':'Log a happening'}</button></div>
@@ -1803,7 +1827,7 @@ function vFeed(kind){const isTx=kind==='tx',f=feedFilter(kind);
   <div id="listBox">${feedList(kind)}</div></div>`}
 function feedList(kind){return (kind==='news'?injLog(feedFilter(kind)):'')+feedList0(kind)}
 function feedList0(kind){const f=feedFilter(kind),q=norm(f.q);
-  const xs=Object.entries(S[kind]).map(([id,x])=>({...x,id})).filter(x=>(!f.season||x.season===f.season)&&(!f.team||(x.teams||[]).includes(f.team))&&(!f.type||(kind==='tx'?x.type:x.cat)===f.type)&&(!q||norm(x.text+' '+(x.date||'')+' '+(x.parts||[]).map(p=>p.gets).join(' ')).includes(q))).sort((a,b)=>(b.star&&kind==='news'?1:0)-(a.star&&kind==='news'?1:0)||(b.ts||0)-(a.ts||0));
+  const xs=Object.entries(S[kind]).map(([id,x])=>({...x,id})).filter(x=>(!f.season||x.season===f.season)&&(!f.team||(x.teams||[]).includes(f.team))&&(!f.type||(kind==='tx'?x.type:x.cat)===f.type)&&(!q||(h=>h.includes(q)||q.split(' ').every(w=>h.includes(w)))(txHay(x)))).sort((a,b)=>(b.star&&kind==='news'?1:0)-(a.star&&kind==='news'?1:0)||(b.ts||0)-(a.ts||0));
   if(!xs.length)return emptyBox('Nothing here yet.',Object.keys(S[kind]).length?'Try clearing the filters.':kind==='tx'?'Tap “Log a transaction” to record your first move.':'Tap “Log a happening” to start the league log.');
   if(kind==='tx'&&!f.type)return `<div class="board">${TXG.map(([l,ts])=>{const g=xs.filter(x=>ts.includes(x.type)||(l.startsWith('Coaching')&&!TXG.some(z=>z[1].includes(x.type))));if(l.startsWith('Coaching'))g.sort(byDateDesc);return `<div class="card"><h2>${l} <span class="muted small">${g.length}</span></h2>${g.length?`<ul class="feed">${g.map(x=>feedItem(kind,x)).join('')}</ul>`:'<p class="muted">None.</p>'}</div>`}).join('')}</div>`;
   if(f.season)return `<ul class="feed">${xs.map(x=>feedItem(kind,x)).join('')}</ul>`;
@@ -2050,11 +2074,23 @@ const navTap=()=>{navSave();NAV.tap=Date.now()};document.addEventListener('click
 
 /* ---------- modal ---------- */
 /* an open card adds a history entry so a phone's Back button closes it instead of leaving the page */
-let MH=false;addEventListener('popstate',()=>{if(MH&&!$('#modal').hidden){MH=false;closeModal(true)}});
-function openModal(h,wide){if(!MH){MH=true;history.pushState({...(history.state||{}),mh:1},'')}themeSheet('');$('#mBody').innerHTML=h;$('#mBody').classList.toggle('wide',!!wide);$('#modal').hidden=false;$('#mBody').scrollTop=0;const f=$('#mBody').querySelector('input:not([type=checkbox]):not([type=file]),select,textarea');if(f&&matchMedia('(min-width:700px)').matches&&!wide)f.focus()}
-function closeModal(fromBack){if(MH&&fromBack!==true){MH=false;if(history.state&&history.state.mh)history.back()}$('#modal').hidden=true;$('#mBody').innerHTML='';if(deferred){deferred=false}render()}
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!migrating)closeModal()});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&!migrating)closeModal()});
+let MH=false;addEventListener('popstate',()=>{if(MH&&!$('#modal').hidden){MH=false;askClose(true)}});
+/* typing in a card marks it as unsaved, so leaving by Escape, a click outside or the phone's Back button asks first. Cancel, Close and Save never ask. */
+let DIRTY=false,bgDown=false;
+const markDirty=e=>{const t=e.target;if(t&&t.matches&&!t.matches('input[type=file],input[type=search],[data-view]'))DIRTY=true};
+$('#mBody').addEventListener('input',markDirty);$('#mBody').addEventListener('change',markDirty);
+function askClose(fromBack){if(migrating)return;const q=$('#dq');
+  if(fromBack===true&&(DIRTY||q)){MH=true;history.pushState({...(history.state||{}),mh:1},'')}
+  if(q){A.dqKeep();return}
+  if(!DIRTY){closeModal(fromBack);return}
+  const w=document.createElement('div');w.id='dq';w.className='dq';w.innerHTML='<div role="alertdialog" aria-modal="true" aria-labelledby="dqT"><h3 id="dqT">Discard what you typed?</h3><p class="muted">Nothing in this form has been saved yet.</p><div class="btns"><button type="button" class="ghost danger" data-act="dqDrop">Discard</button><button type="button" data-act="dqKeep">Keep editing</button></div></div>';
+  w.back=document.activeElement;$('#modal').append(w);w.querySelector('[data-act=dqKeep]').focus()}
+function openModal(h,wide){DIRTY=false;{const q=$('#dq');if(q)q.remove()}if(!MH){MH=true;history.pushState({...(history.state||{}),mh:1},'')}themeSheet('');$('#mBody').innerHTML=h;$('#mBody').classList.toggle('wide',!!wide);$('#modal').hidden=false;$('#mBody').scrollTop=0;const f=$('#mBody').querySelector('input:not([type=checkbox]):not([type=file]),select,textarea');if(f&&matchMedia('(min-width:700px)').matches&&!wide)f.focus()}
+function closeModal(fromBack){if(MH&&fromBack!==true){MH=false;if(history.state&&history.state.mh)history.back()}DIRTY=false;{const q=$('#dq');if(q)q.remove()}$('#modal').hidden=true;$('#mBody').innerHTML='';if(deferred){deferred=false}render()}
+/* a click only counts as "outside" when it also started outside: selecting text and letting go past the edge of the form doesn't close it */
+$('#modal').addEventListener('pointerdown',e=>{bgDown=e.target.id==='modal'||e.target.id==='dq'});
+$('#modal').addEventListener('click',e=>{if(bgDown&&(e.target.id==='modal'||e.target.id==='dq'))askClose()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden){e.preventDefault();askClose()}});
 const guard=()=>{if(!ready||noteMsg.startsWith('Still')){toast('Still loading your league; try again in a moment');return false}return true};
 function arm(b){if(b.dataset.armed)return true;b.dataset.armed='1';b.textContent='Tap again to confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=b.dataset.label||'Delete'}},4000);return false}
 
@@ -2064,6 +2100,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{const t=e.target,f=t.dataset&&C[t.dataset.chg];if(f)f(t)});
 document.addEventListener('input',e=>{const t=e.target,f=t.dataset&&I[t.dataset.inp];if(f)f(t)});
 A.close=closeModal;
+A.dqKeep=()=>{const q=$('#dq');if(!q)return;const f=q.back;q.remove();if(f&&f.isConnected&&f.focus)f.focus()};A.dqDrop=()=>closeModal();
 $('#seasonSel').addEventListener('change',e=>{V.season=e.target.value;['tx','news'].forEach(k=>{if(V[k])V[k].season=V.season});render()});
 I['r-q']=t=>{V.rq=t.value;refreshList()};
 C['p-team']=t=>{V.pteam=t.value;refreshList()};C['s-view']=t=>{V.sview=t.value;refreshList()};C['p-pos']=t=>{V.ppos=t.value;refreshList()};C['p-view']=t=>{V.pview=t.value;if(!['name','ovr','team'].includes(V.psort.k))V.psort={k:'ovr',d:-1};refreshList()};
@@ -2882,7 +2919,11 @@ function dkPanel(kind){const st=V.dk;
   return `<p style="margin-bottom:8px">${kind==='stats'?'Pulling stats':'The scraper'} runs from the tracker’s desktop app on your Windows PC, which can run Python for you. ${st==='available'||st==='installed'?'':'On your PC, open this tracker in the Claude desktop app and choose <b>Install as app</b>, then use this button there.'}</p><div class="btns" style="margin:0">${how}<button class="ghost" data-act="pyDl">Download The Helper Script</button></div>`}
 A.dkInstall=async()=>{const d=dkP?await dkP:null;if(!d||!d.install)return;try{const r=await d.install.request();if(r==='installed')toast('Installing: open MyNBA League Tracker from your apps when it finishes');V.dk=await d.install.state().catch(()=>V.dk);render()}catch(e){toast('Could not start the install')}};
 A.dkOpen=async()=>{const d=dkP?await dkP:null;try{await d.install.open()}catch(e){toast('Open MyNBA League Tracker from your apps')}};
-A.pyDl=async()=>{const txt=PYTOOLS(),dl=dlP?await dlP:null;if(dl){try{await dl.save({filename:'mynba_tools.py',data:txt});toast('Saved mynba_tools.py');return}catch(e){if(e&&e.code==='declined')return}}try{await navigator.clipboard.writeText(txt);toast('Copied the script to your clipboard')}catch(e){toast('Could not save the script here')}};
+/* saves a text file: through Claude when the tracker runs there, else as an ordinary browser download */
+async function saveFile(filename,data,type){const dl=dlP?await dlP:null;if(dl){try{await dl.save({filename,data});return true}catch(e){if(e&&e.code==='declined')return null}}
+  try{const u=URL.createObjectURL(new Blob([data],{type:type||'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=filename;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){return false}}
+async function saveOrCopy(filename,data,type,what){const r=await saveFile(filename,data,type);if(r===null)return;if(r){toast('Saved '+filename);return}try{await navigator.clipboard.writeText(data);toast(`This browser blocked the download, so the ${what} was copied to your clipboard`)}catch(e){toast(`Could not save the ${what} here`)}}
+A.pyDl=()=>saveOrCopy('mynba_tools.py',PYTOOLS(),'text/x-python;charset=utf-8','script');
 
 const JOB={on:false,log:[]};
 const jobPath=n=>HELP.dir+HELP.sep+n;
@@ -2989,7 +3030,7 @@ A.delStats=(d,b)=>{if(!arm(b))return;del('stats',d.id);toast('Stats removed')};
 /* transactions + log */
 const moveRow=m=>`<div class="mvr"><input class="mp" list="plNames" placeholder="Player" value="${esc(m.p||'')}" aria-label="Player" autocomplete="off"><span aria-hidden="true">→</span><select class="mt" aria-label="Moves to">${teamOpts(m.to||'',{blank:'To team…',fa:true})}</select><button type="button" class="ghost sm" data-act="rmRow" aria-label="Remove row">✕</button></div>`;
 const partRow=p=>`<div class="mvr pr"><select class="pt" aria-label="Team">${teamOpts(p.team||'',{blank:'Team…'})}</select><span aria-hidden="true">receive</span><input class="pg" value="${esc(p.gets||'')}" placeholder="Players, picks, cash" aria-label="Receives"><button type="button" class="ghost sm" data-act="rmRow" aria-label="Remove row">✕</button></div>`;
-function feedModal(kind,id,code){const isTx=kind==='tx',x=id?S[kind][id]||{}:{season:SZ(),type:'Trade',cat:'Milestone',teams:code?[code]:V.tab==='hq'?[meta().focus]:[]},teams=x.teams||[];
+function feedModal(kind,id,code){NQ=null;nqNew.clear();const isTx=kind==='tx',x=id?S[kind][id]||{}:{season:SZ(),type:'Trade',cat:'Milestone',teams:code?[code]:V.tab==='hq'?[meta().focus]:[]},teams=x.teams||[];
   openModal(`<h2>${id?'Edit':'Log a'} ${isTx?'transaction':'happening'}</h2>
   <div class="row"><label class="fld"><span>${isTx?'Type':'Category'}</span><select id="fType" data-chg="txType">${(isTx?TXT:NEWS).map(t=>opt(t,t,isTx?x.type:x.cat)).join('')}</select></label><label class="fld"><span>Season</span><select id="fSeason">${seasonsList().map(s=>opt(s,s,x.season||SZ())).join('')}</select></label><label class="fld"><span>Date</span><input id="fDate" value="${esc(x.date)}" placeholder="2/6"></label></div>
   ${isTx?`<fieldset class="onlyTrade"><legend>What each team receives</legend><div id="pr">${(x.parts&&x.parts.length?x.parts:[{team:teams[0]},{team:teams[1]}]).map(partRow).join('')}</div><button type="button" class="ghost sm" data-act="addPart">Add a team</button></fieldset>`:''}
@@ -3014,7 +3055,18 @@ function autoText(type,moves){if(!moves.length)return '';const sn=c=>c==='FA'?'F
   if(type==='Release'||type==='Buyout')return moves.map(m=>`${sn(m.from)} ${type==='Buyout'?'buy out':'release'} ${m.p}`).join('; ');
   moves.forEach(m=>(by[m.to||'']=by[m.to||'']||[]).push(m.p));const v={'Signing':'sign','Re-signing':'re-sign','Extension':'extend','Waiver claim':'claim','Draft pick':'draft'}[type]||'add';
   return Object.entries(by).map(([c,ps])=>`${c?sn(c):'Unassigned'} ${v} ${andList(ps)}`).join('; ')}
-A['save-tx']=d=>{const id=d.id||uid(),old=S.tx[id],type=$('#fType').value,idx=nameIndex();let teams=[],parts=[],moves=[];const extra=$('#fText').value.trim();
+/* a player name in the form that isn't in the league: ask who was meant before anything is saved. Answering re-runs the save. */
+let NQ=null;const nqNew=new Set();
+function nameAsk(name,el,teams,d){NQ={name,el,d};const L=closeNames(name,teams);let q=$('#nmq');if(!q){q=document.createElement('div');q.id='nmq';q.className='nmq';q.setAttribute('role','alert');$('#mBody .mbar').before(q)}
+  q.innerHTML=`<p><b>“${esc(name)}” isn’t in your league.</b>${L.length?' Did you mean:':' Check the spelling, or add them.'}</p><div class="btns">${L.map(p=>`<button type="button" class="nocap" data-act="nmPick" data-n="${esc(p.name)}">${esc(p.name)} <small>${esc([p.team&&p.team!=='FA'?tshort(p.team):'Free agent',p.pos,p.ovr].filter(Boolean).join(' · '))}</small></button>`).join('')}<button type="button" class="ghost" data-act="nmNew">Add as a new player</button><button type="button" class="ghost" data-act="nmFix">Let me fix it</button></div>`;
+  q.scrollIntoView({block:'nearest'});const b=q.querySelector('button');if(b)b.focus({preventScroll:true})}
+const nmDone=()=>{const q=$('#nmq');if(q)q.remove()};
+A.nmPick=d=>{if(!NQ)return;NQ.el.value=d.n;const k=NQ.d;nmDone();A['save-tx'](k)};
+A.nmNew=()=>{if(!NQ)return;nqNew.add(bare(NQ.name));const k=NQ.d;nmDone();A['save-tx'](k)};
+A.nmFix=()=>{if(!NQ)return;const e=NQ.el;nmDone();if(e&&e.isConnected){e.focus();e.select&&e.select()}};
+A['save-tx']=d=>{const id=d.id||uid(),old=S.tx[id],type=$('#fType').value,idx=nameIndex();nmDone();
+  if(type!=='Coaching'){const tms=$$('#mv .mt,.fTeam').map(s=>s.value).filter(Boolean);for(const i of $$('#mv .mp')){const v=i.value.trim();if(!v||idx.has(bare(v))||nqNew.has(bare(v)))continue;const w=whoIs(v,tms);if(w.p){i.value=w.p.name;continue}nameAsk(v,i,tms,d);return}}
+  let teams=[],parts=[],moves=[];const extra=$('#fText').value.trim();
   if(type!=='Coaching'){moves=$$('#mv .mvr').map(r=>({p:r.querySelector('.mp').value.trim(),to:r.querySelector('.mt').value})).filter(m=>m.p);
     moves.forEach(m=>{const om=(old&&old.moves||[]).find(o=>bare(o.p)===bare(m.p)),p=idx.get(bare(m.p));m.from=om&&om.from!==undefined?om.from:(p?p.team||'FA':'')})}
   if(type==='Trade'){parts=$$('#pr .pr').map(r=>({team:r.querySelector('.pt').value,gets:r.querySelector('.pg').value.trim()})).filter(p=>p.team&&p.gets);teams=[...new Set(parts.map(p=>p.team))]}
@@ -3162,8 +3214,7 @@ C.logo=t=>{const f=t.files&&t.files[0];if(!f||!guard())return;const img=new Imag
   img.onload=()=>{const z=160,cv=document.createElement('canvas');cv.width=cv.height=z;const x=cv.getContext('2d'),k=Math.min(z/img.width,z/img.height),w=img.width*k,h=img.height*k;x.drawImage(img,(z-w)/2,(z-h)/2,w,h);URL.revokeObjectURL(u);const m=meta();m.conf[t.dataset.c].logo=cv.toDataURL('image/png');saveMeta({conf:m.conf});toast('Logo saved')};img.onerror=()=>toast('That image could not be read');img.src=u};
 A.rmLogo=d=>{if(!guard())return;const m=meta();m.conf[d.c].logo='';saveMeta({conf:m.conf})};
 A.export=async()=>{const txt=JSON.stringify({app:'mynba-tracker',version:2,exported:new Date().toISOString(),data:Object.fromEntries(COLS.map(c=>[c,S[c]]))});
-  const dl=dlP?await dlP:null;if(dl){try{await dl.save({filename:`mynba-backup-${today()}.json`,data:txt});toast('Backup saved');return}catch(e){if(e&&e.code==='declined')return}}
-  try{await navigator.clipboard.writeText(txt);toast('Downloads are not available here, so the backup was copied to your clipboard')}catch(e){toast('Could not save or copy the backup here')}};
+  return saveOrCopy(`mynba-backup-${today()}.json`,txt,'application/json','backup')};
 C.restore=async t=>{const f=t.files&&t.files[0];if(!f||!guard())return;try{const j=JSON.parse(await f.text());if(j.app!=='mynba-tracker'||!j.data)throw 0;let n=0;
   for(const c of COLS)for(const [id,o] of Object.entries(j.data[c]||{}))if(o&&typeof o==='object'&&/^[A-Za-z0-9_.~:@+-]{1,200}$/.test(id)){put(c,id,o);n++}toast(`Restored ${n} items`)}catch(e){toast('That file is not a backup from this app')}t.value=''};
 
@@ -3527,8 +3578,7 @@ A.ordPreset=d=>{if(guard()){savePS({order:defaultOrder(d.k)});toast('Draft order
 A.ordMv=d=>{if(!guard())return;const o=[...portOrder()],i=+d.i,j=i+ +d.d;if(j<0||j>29)return;[o[i],o[j]]=[o[j],o[i]];savePS({order:o})};
 A.ptTeam=d=>{const v=portPlan(),ps=v.picks.filter(p=>p.c===d.code),over=v.over[d.code]||[];openModal(`<h2>${esc(tn(d.code))} draft</h2>${pickTable(v,ps,PG().pick)}${over.length?`<h3 style="margin:14px 0 6px">Sign after the draft</h3><p>${over.map(x=>esc(x.name)+' ('+(x.ovr||'—')+')').join(', ')}</p>`:''}<div class="mbar"><button data-act="close">Close</button></div>`,true)};
 A.pCsv=async()=>{const v=portPlan(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',txt=['Pick,Round,Team,Player,Pos,OVR,Note',...v.picks.map(p=>[p.i+1,p.rd+1,q(tn(p.c)),q(p.name),q(p.pos),p.ovr||'',q(pickNote(p).replace(/<[^>]+>/g,''))].join(','))].join('\n');
-  const dl=dlP?await dlP:null;if(dl){try{await dl.save({filename:`fantasy-draft-${PS().target}.csv`,data:txt});toast('Pick list saved');return}catch(e){if(e&&e.code==='declined')return}}
-  try{await navigator.clipboard.writeText(txt);toast('Copied the pick list to your clipboard')}catch(e){toast('Could not save the pick list here')}};
+  return saveOrCopy(`fantasy-draft-${PS().target}.csv`,txt,'text/csv;charset=utf-8','pick list')};
 const pkGo=n=>{const v=portPlan(),g=PG();saveG({...g,pick:clamp(n,0,v.picks.length)})};
 const saveG=g=>{if(guard())savePG(g)};
 A.pkNext=()=>pkGo(PG().pick+1);A.pkBack=()=>pkGo(PG().pick-1);
