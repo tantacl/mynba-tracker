@@ -220,6 +220,9 @@ input.num{width:62px;min-height:36px;text-align:right;padding:4px 7px}
 .sr.win{background:color-mix(in srgb,var(--cc,var(--gold)) 16%,transparent)}.sr.win .pick{font-weight:700}.sr.lose .pick span{color:var(--mut)}
 .sr.hi .pick span{box-shadow:inset 0 -3px 0 var(--gold)}
 .gw{display:flex;align-items:center;flex:none}
+.sr .pick{display:flex;align-items:center;text-decoration:none}.sr a.pick:hover span{text-decoration:underline;text-underline-offset:3px}
+.wonb{flex:none;align-self:center;margin:0 8px;min-height:30px;padding:0 12px;font-size:14px;background:none;color:var(--mut);border:1px solid var(--line);border-radius:8px}.wonb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:700px){.wonb{min-height:38px}}
 .gw button{min-height:42px;width:34px;padding:0;background:none;color:inherit;border:0;border-left:1px solid var(--line);border-radius:0;font-size:20px;font-weight:500}
 .gw b{width:26px;text-align:center;font:800 21px "Barlow Condensed",sans-serif}
 .fin{border:2px solid var(--ink);border-radius:14px;padding:16px;--cc:var(--gold)}.fin .se{margin-top:12px}
@@ -259,7 +262,7 @@ html:has(#modal:not([hidden])){overflow:hidden}
 @media(max-width:600px){.rsx table{font-size:13px}.rsx td,.rsx th{padding:6px 5px}.rsx td.nm{max-width:118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rsx td.nm b{font-weight:600}}.modal{overscroll-behavior:contain}
 .sheet{background:var(--bg);width:min(760px,100%);max-height:92vh;overflow:auto;overscroll-behavior:contain;border-radius:16px 16px 0 0;padding:20px max(3vw,16px) 0}
 .sheet.wide{width:min(1100px,100%)}
-.dq{position:fixed;inset:0;z-index:2;background:rgb(10 8 16/.55);display:flex;align-items:center;justify-content:center;padding:16px}.dq>div{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(400px,100%);box-shadow:0 14px 40px rgb(0 0 0/.4)}.dq h3{margin-bottom:6px}.dq .btns{justify-content:flex-end;margin-top:14px}
+.dq{position:fixed;inset:0;z-index:2;background:rgb(10 8 16/.55);display:flex;align-items:center;justify-content:center;padding:16px}.dq>div{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(400px,100%);box-shadow:0 14px 40px rgb(0 0 0/.4)}.dq>div{max-height:88vh;overflow:auto}.dq h3{margin-bottom:6px}.dq .fld{margin:12px 0 0}.dq .btns .danger:not(.ghost),.mbar .danger:not(.ghost){background:#c62f3b;border-color:#c62f3b;color:#fff}.dq .btns{justify-content:flex-end;margin-top:14px}
 @media(min-width:700px){.modal{align-items:center;padding:20px}.sheet{border-radius:16px}}
 .sheet h2{margin-bottom:14px}
 .fld{display:grid;gap:4px;margin-bottom:12px}.fld>span{font-size:13.5px;color:var(--mut);font-weight:600}
@@ -268,6 +271,7 @@ html:has(#modal:not([hidden])){overflow:hidden}
 fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:10px 12px}legend{font-size:13.5px;color:var(--mut);font-weight:600;padding:0 4px}
 .mvr{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
 .chk{display:flex;gap:10px;align-items:center;min-height:42px}.chk input{width:20px;height:20px;min-height:0;flex:none}
+.mvr.pr{grid-template-columns:minmax(0,1fr) auto minmax(0,2fr) auto}.sug{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.sug:empty{display:none}.sug small{font-weight:500;color:var(--mut)}.prsee:empty{display:none}.prsee{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.prsee ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;font-size:15px}.prsee .nt{color:var(--gold)}.prsee .q{color:var(--mut)}.prsee .q b{color:var(--gold)}.rsl{padding-left:20px;margin:10px 0;display:grid;gap:4px}
 .nmq{scroll-margin:90px 0;border:1px solid var(--gold);background:var(--hi);border-radius:10px;padding:12px;margin:0 0 12px}.nmq p{margin:0 0 8px}.nmq small{font-weight:500;opacity:.75;font-size:12.5px}
 .steps{padding-left:22px;margin:0 0 14px;display:grid;gap:4px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,180%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:30;max-width:92vw;font-weight:500}
@@ -299,7 +303,7 @@ tr.done td{color:var(--mut)}tr.now td{background:var(--hi)}
 .ckl{list-style:none;margin:0;padding:0}.ckl li{border-bottom:1px solid var(--line)}.ckl label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.ckl input{width:20px;height:20px;min-height:0;margin-top:2px;flex:none}.ckl .dn{color:var(--mut);text-decoration:line-through}
 /* phones (built for a Galaxy S24+, 384px wide): tables stay tables and scroll sideways with the first column pinned, instead of stacking each row into a tall card */
 @media(max-width:600px){table{font-size:13.5px}table.stack{display:block;overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.stack td,.stack th{padding:6px 6px}.stack th:first-child,.stack td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:inset -1px 0 0 var(--line)}.stack td:first-child{max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stack td.l:not(:first-child){white-space:nowrap}.stack td.lt:not(:first-child){white-space:normal;min-width:13em;max-width:19em}.stack td input,.stack td select{min-width:4.5em}
-.mvr{grid-template-columns:minmax(0,1fr) auto}.mvr>span{display:none}.fi{gap:2px 8px;padding:7px 0;font-size:14.5px}.fi .badge{font-size:11.5px;padding:3px 6px;max-width:74px;overflow:hidden;text-overflow:ellipsis}.fi small{font-size:12.5px;margin-top:0}.fi .sm{min-height:32px;padding:0 9px}}
+.mvr,.mvr.pr{grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px}.mvr>span{display:none}.mvr>:first-child{grid-area:1/1}.mvr>[data-act=rmRow]{grid-area:1/2}.mvr>.mt,.mvr>.pg{grid-area:2/1/3/3}.mvr>.sug{grid-area:3/1/4/3}.sug button{min-height:40px}.fi{gap:2px 8px;padding:7px 0;font-size:14.5px}.fi .badge{font-size:11.5px;padding:3px 6px;max-width:74px;overflow:hidden;text-overflow:ellipsis}.fi small{font-size:12.5px;margin-top:0}.fi .sm{min-height:32px;padding:0 9px}}
 </style>
 <script>/* long text cells (notes, reports) may wrap inside the sideways-scrolling phone tables; short ones stay on one line */new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td.l:not([data-w])')){c.dataset.w='';if(c.textContent.trim().length>28)c.classList.add('lt')}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1029,9 +1033,10 @@ function feedItem(kind,x){const f=meta().focus,k=kind==='tx'?x.type:x.cat;
   const body=x.parts&&x.parts.length?`<ul class="tl">${x.parts.map(p=>`<li><b>${esc(p.team?tshort(p.team):'?')}</b> receive ${esc(p.gets)}</li>`).join('')}</ul>${x.note?`<div class="rt small muted">${rich(rcvFix(x.note))}</div>`:''}`:`<div class="rt">${rich(kind==='tx'?rcvFix(x.text):x.text)}</div>`;
   return `<li class="fi${x.star?' star':''}"><span class="badge k-${kslug(k||'other')}">${esc(k||'Other')}</span><div>${body}<small>${[x.date,x.season].filter(Boolean).map(esc).join(' · ')} ${(x.teams||[]).map(c=>`<span class="tchip${c===f?' f':''}">${esc(c)}</span>`).join('')}</small></div><button class="ghost sm" data-act="edit-${kind}" data-id="${esc(x.id)}">Edit</button></li>`}
 /* the pieces of what a team received: "B Lopez + 2025 1st Swap (Best, HOU)" → two items; separators inside brackets don't count */
-function getsItems(s){const out=[];let cur='',dep=0;const t=String(s||''),push=()=>{const x=cur.trim();cur='';if(!x)return;if(/^(jr|sr|ii|iii|iv)\.?$/i.test(x)&&out.length)out[out.length-1]+=' '+x;else out.push(x)};
-  for(let i=0;i<t.length;i++){const c=t[i];if(c==='('||c==='[')dep++;else if(c===')'||c===']')dep=Math.max(0,dep-1);if(!dep&&(c==='+'||c===','||c===';'||c==='&'||c==='\n')){push();continue}
-    if(!dep&&/^\s+and\s/i.test(t.slice(i,i+5))&&/^\s+and\s+/i.exec(t.slice(i))){push();i+=/^\s+and\s+/i.exec(t.slice(i))[0].length-1;continue}cur+=c}push();return out}
+function getsSplit(s){const out=[],t=String(s||'');let dep=0,st=0;const push=e=>{const raw=t.slice(st,e),x=raw.trim();if(!x)return;const a=st+raw.indexOf(x);if(/^(jr|sr|ii|iii|iv)\.?$/i.test(x)&&out.length){const l=out[out.length-1];l.t+=' '+x;l.b=a+x.length}else out.push({t:x,a,b:a+x.length})};
+  for(let i=0;i<t.length;i++){const c=t[i];if(c==='('||c==='[')dep++;else if(c===')'||c===']')dep=Math.max(0,dep-1);if(dep)continue;if('+,;&\n'.includes(c)){push(i);st=i+1;continue}
+    const m=/^\s+and\s+/i.exec(t.slice(i,i+12));if(m){push(i);i+=m[0].length-1;st=i+1}}push(t.length);return out}
+const getsItems=s=>getsSplit(s).map(x=>x.t);
 const NOTPL=/\d|\bpicks?\b|\bcash\b|\bswaps?\b|\bexception|\bTP?E\b|\brights\b|\bconsideration|\bfuture\b|\bprotected\b|\bround(er)?\b|\bmillion\b|\bnothing\b/i;
 /* everything a transaction can be found by: its words, the full names behind "D Gafford", and its teams' names */
 function txHay(x){const T=x.teams||[];return norm([x.text,x.note,x.date,...(x.parts||[]).flatMap(p=>[p.gets,...getsItems(p.gets).filter(i=>!NOTPL.test(i)).flatMap(i=>whoIs(i,T).c.map(q=>q.name))]),...(x.moves||[]).map(m=>m.p),...T.map(tn)].join(' '))}
@@ -1050,14 +1055,21 @@ function feedList0(kind){const f=feedFilter(kind),q=norm(f.q);
   return Object.keys(g).sort().reverse().map(s=>`<h3 class="sgrp">${esc(s)}</h3><ul class="feed">${g[s].map(x=>feedItem(kind,x)).join('')}</ul>`).join('')}
 
 /* draft picks */
+/* draft picks named in what a team received; orig is the team whose pick it is ('' when the text doesn't settle it) */
+function pickRefs(gets,to,teams){const re=/(20\d\d)\s*(1st|2nd)(\s*swap)?(?:\s*\(([^)]*)\))?/gi,out=[];let m;
+  while(m=re.exec(gets||'')){const inside=m[4]||'',x={y:m[1],r:/1st/i.test(m[2])?1:2,orig:'',named:false,swap:!!m[3],txt:m[0].trim(),inside};
+    if(!x.swap&&!/\?|\bor\b/i.test(inside)){for(const w of inside.split(/[,\[\]]/)){const c=findTeam(w.trim());if(c&&c!=='FA'){x.orig=c;x.named=true;break}}if(!x.orig){const o=teams.filter(c=>c!==to);if(o.length===1)x.orig=o[0]}}out.push(x)}return out}
+/* what a trade does to the pick grid: st is move (will change hands), same (already there), swap, unsure, or none (no such draft in the grid) */
+function pickPlan(parts){const teams=[...new Set(parts.map(p=>p.team))],G=Object.entries(S.picks);return parts.flatMap(p=>pickRefs(p.gets,p.team,teams).map(x=>{const o={...x,to:p.team,st:''};if(x.swap)return {...o,st:'swap'};
+  const e=G.find(([,d])=>String(d.year)===x.y);if(!e)return {...o,st:'none'};const rows=e[1].rows||[],mine=rows.map((r,i)=>({...r,i})).filter(r=>r.r===x.r&&r.owner!==p.team&&teams.includes(r.owner));let row=x.orig?rows.map((r,i)=>({...r,i})).find(r=>r.r===x.r&&r.orig===x.orig):null;
+  if(!x.named&&(!row||!teams.includes(row.owner)||(teams.length>2&&!x.orig)))row=mine.length===1&&!/\?|\bor\b/i.test(x.inside)?mine[0]:null;
+  if(!row)return {...o,st:'unsure'};o.orig=row.orig;o.id=e[0];o.i=row.i;o.from=row.owner;const pr=/\btop[\s-]*(\d+)/i.exec(x.inside);o.prot=pr?'Top '+pr[1]:/lottery/i.test(x.inside)?'Lottery':'';
+  return {...o,st:row.owner===p.team?'same':teams.includes(row.owner)?'move':'unsure'}}))}
+const pkName=x=>`${x.y} ${x.r===1?'1st':'2nd'}${x.orig?` (${tshort(x.orig)})`:''}`;
 function pickAudit(){const tx=Object.entries(S.tx).map(([id,x])=>({...x,id})).filter(x=>x.type==='Trade'&&x.parts&&x.parts.length).sort((a,b)=>(a.ts||0)-(b.ts||0)),exp={},unsure=[],grid={};
   pickRows().forEach(p=>grid[p.year+'-'+p.r+'-'+p.orig]=p);
-  for(const t of tx)for(const part of t.parts){const re=/(20\d\d)\s*(1st|2nd)(\s*swap)?(?:\s*\(([^)]*)\))?/gi;let m;
-    while(m=re.exec(part.gets||'')){if(m[3])continue;const inside=m[4]||'';let orig='';
-      if(/\?|\bor\b/i.test(inside)){unsure.push({t,part,txt:m[0]});continue}
-      for(const w of inside.split(/[,\[\]]/)){const c=findTeam(w.trim());if(c&&c!=='FA'){orig=c;break}}
-      if(!orig){const o=(t.teams||[]).filter(c=>c!==part.team);if(o.length===1)orig=o[0];else{unsure.push({t,part,txt:m[0]});continue}}
-      exp[m[1]+'-'+(/1st/i.test(m[2])?1:2)+'-'+orig]={owner:part.team,t,txt:m[0]}}}
+  for(const t of tx)for(const part of t.parts)for(const x of pickRefs(part.gets,part.team,t.teams||[])){if(x.swap)continue;const own=(t.pk||[]).find(k=>k.y===x.y&&k.r===x.r&&k.to===part.team&&(!x.named||k.orig===x.orig)),orig=own?own.orig:x.orig;
+    if(!orig){unsure.push({t,part,txt:x.txt});continue}exp[x.y+'-'+x.r+'-'+orig]={owner:part.team,t,txt:x.txt}}
   const bad=[];Object.entries(exp).forEach(([k,e])=>{const g=grid[k];if(g&&g.owner!==e.owner)bad.push({g,e})});
   const quiet=Object.entries(grid).filter(([k,g])=>g.owner!==g.orig&&!exp[k]).map(([,g])=>g);
   return {bad,unsure,quiet}}
@@ -1094,7 +1106,7 @@ function serie(b,kind,c,r,i){const k=skey(c,r,i),[x,y]=bkSides(b,c,r,i),s=(b.s||
   /* grading a finished series against your projection: exact = same two teams and both win totals match (green outline); right winner otherwise = winner's name in soft green */
   const pg=proj?(((proj.s||{})[k]||{}).g||{}):{},[px,py]=proj?bkSides(proj,c,r,i):['',''],same=w&&r>0&&x&&y&&[px,py].includes(x)&&[px,py].includes(y),
     exact=same&&(pg[x]||0)===(g[x]||0)&&(pg[y]||0)===(g[y]||0),right=w&&pw===w&&!exact;
-  const row=t=>`<div class="sr${w&&t===w?' win':''}${w&&t&&t!==w?' lose':''}${t&&t===f?' hi':''}"><button class="pick" data-act="pick" data-k="${k}" data-t="${esc(t)}"${t?'':' disabled'} aria-label="${t?'Pick '+esc(tn(t))+' to win':'To be decided'}"><i>${seedOf(b,t,r===0)}</i><span${(right||exact)&&t===w?` class="pok" title="${exact?'You projected this series exactly':'You projected this winner'}"`:''}>${t?logo(t,18)+esc(tshort(t)):'TBD'}</span>${pw&&t===pw?'<em title="Your projected pick">P</em>':''}</button>${r>0?`<span class="gw"><button data-act="gm" data-k="${k}" data-t="${esc(t)}" data-d="-1" aria-label="Remove a win"${t?'':' disabled'}>−</button><b>${t?g[t]||0:''}</b><button data-act="gm" data-k="${k}" data-t="${esc(t)}" data-d="1" aria-label="Add a win"${t?'':' disabled'}>+</button></span>`:''}</div>`;
+  const row=t=>`<div class="sr${w&&t===w?' win':''}${w&&t&&t!==w?' lose':''}${t&&t===f?' hi':''}"><${t?`a href="#team-${t.toLowerCase()}" title="Open the ${esc(tshort(t))} page"`:'span'} class="pick"><i>${seedOf(b,t,r===0)}</i><span${(right||exact)&&t===w?` class="pok" title="${exact?'You projected this series exactly':'You projected this winner'}"`:''}>${t?logo(t,18)+esc(tshort(t)):'TBD'}</span>${pw&&t===pw?'<em title="Your projected pick">P</em>':''}</${t?'a':'span'}>${r===0?`<button class="wonb" data-act="pick" data-k="${k}" data-t="${esc(t)}" aria-pressed="${!!t&&t===w}"${t&&x&&y?'':' disabled'} aria-label="${t?esc(tn(t))+' won':'To be decided'}">Won</button>`:''}${r>0?`<span class="gw"><button data-act="gm" data-k="${k}" data-t="${esc(t)}" data-d="-1" aria-label="Remove a win"${t?'':' disabled'}>−</button><b>${t?g[t]||0:''}</b><button data-act="gm" data-k="${k}" data-t="${esc(t)}" data-d="1" aria-label="Add a win"${t?'':' disabled'}>+</button></span>`:''}</div>`;
   return `<div class="se${r===0?' pi1':''}${exact?' exact':''}"${exact?' title="You projected this series exactly"':''}>${row(x)}${row(y)}</div>`}
 function piBlock(b,kind,c){const sd=(b.seeds||{})[c]||[];if(!piOn(b,c))return `<p class="muted small" style="margin:6px 0 12px">${sd[6]||sd[7]?'Add seeds 9 and 10 to run the play-in tournament.':''}</p>`;
   const g=(i,h,n)=>`<div class="pig"><h4>${h}</h4>${serie(b,kind,c,0,i)}<p class="legend">${n}</p></div>`;
@@ -1102,7 +1114,7 @@ function piBlock(b,kind,c){const sd=(b.seeds||{})[c]||[];if(!piOn(b,c))return `<
 function vPO(){const m=meta(),s=SZ(),kind=V.bk,b=S.brackets[bkId()]||{seeds:{R:[],F:[]},s:{}},proj=S.brackets[bkId('projected')],champ=bkWin(b,'X',4,0),noSeeds=!['R','F'].some(c=>((b.seeds||{})[c]||[]).some(Boolean));
   let hits='';if(kind==='live'&&proj){let n=0,h=0;for(const [c,r,i] of allKeys(b)){const lw=bkWin(b,c,r,i),pw=bkWin(proj,c,r,i);if(lw&&pw){n++;if(lw===pw)h++}}if(n)hits=`<div class="hits">Your projection has called ${h} of ${n} finished matchups correctly. A “P” marks your projected pick.</div>`}
   const rounds=[[1,4,'First round'],[2,2,'Semifinals'],[3,1,'Conference finals']];const pe=SD(s).playoffEdits||{};
-  return `<div class="in pad bkpage"><div class="head"><div><h1>${esc(s)} playoffs</h1><p class="muted">${kind==='live'?'Tap + and − to log game wins; a series ends at four. Tapping a team name also picks a winner.':'Tap a team to pick it to advance, and use + and − to call how many games each series goes. Your picks show on the live bracket for comparison.'}</p></div>
+  return `<div class="in pad bkpage"><div class="head"><div><h1>${esc(s)} playoffs</h1><p class="muted">${kind==='live'?'Tap + and − to log game wins; a series ends at four. In the play-in, tap Won. Tapping a team opens its page.':'Use + and − to call each series; the first team to four advances. In the play-in, tap Won. Your picks show on the live bracket for comparison.'}</p></div>
     <div class="seg" role="tablist" aria-label="Bracket">${['projected','live'].map(k=>`<button role="tab" aria-selected="${kind===k}" data-act="bk" data-k="${k}">${k==='live'?'Live':'Projected'}</button>`).join('')}</div></div>${hits}
     <details class="box"${noSeeds?' open':''}><summary>Seeds for the ${kind} bracket</summary><div class="seedgrid">${['R','F'].map(c=>`<div><h3 style="margin-bottom:8px">${esc(m.conf[c].short)} <span class="muted small" style="font-weight:500">7–10 play in</span></h3><ol>${Array.from({length:10},(_,i)=>`<li class="${i>5?'pin':''}${i===6?' pin1':''}"><select data-chg="seed" data-c="${c}" data-i="${i}" aria-label="${esc(m.conf[c].short)} seed ${i+1}">${opt('','—',((b.seeds||{})[c]||[])[i]||'')}${tt_().filter(t=>t.conf===c).map(t=>opt(t.code,t.city+' '+t.name,((b.seeds||{})[c]||[])[i]||'')).join('')}</select></li>`).join('')}</ol></div>`).join('')}</div>
       <div class="btns" style="margin-bottom:16px"><button class="ghost" data-act="fillSeeds">Fill from standings</button>${kind==='live'&&proj?'<button class="ghost" data-act="copyProj">Copy seeds from projected</button>':''}<button class="ghost danger" data-act="resetBk" data-label="Clear this bracket">Clear this bracket</button></div></details>
@@ -1298,7 +1310,9 @@ function askClose(fromBack){if(migrating)return;const q=$('#dq');
   if(fromBack===true&&(DIRTY||q)){MH=true;history.pushState({...(history.state||{}),mh:1},'')}
   if(q){A.dqKeep();return}
   if(!DIRTY){closeModal(fromBack);return}
-  const w=document.createElement('div');w.id='dq';w.className='dq';w.innerHTML='<div role="alertdialog" aria-modal="true" aria-labelledby="dqT"><h3 id="dqT">Discard what you typed?</h3><p class="muted">Nothing in this form has been saved yet.</p><div class="btns"><button type="button" class="ghost danger" data-act="dqDrop">Discard</button><button type="button" data-act="dqKeep">Keep editing</button></div></div>';
+  askBox('Discard what you typed?','<p class="muted">Nothing in this form has been saved yet.</p>','<button type="button" class="ghost danger" data-act="dqDrop">Discard</button><button type="button" data-act="dqKeep">Keep editing</button>')}
+/* a question on top of the open card; Escape, Back or a click outside answers it with "no" */
+function askBox(h,body,btns){const o=$('#dq');if(o)o.remove();const w=document.createElement('div');w.id='dq';w.className='dq';w.innerHTML=`<div role="alertdialog" aria-modal="true" aria-labelledby="dqT"><h3 id="dqT">${h}</h3>${body}<div class="btns">${btns}</div></div>`;
   w.back=document.activeElement;$('#modal').append(w);w.querySelector('[data-act=dqKeep]').focus()}
 function openModal(h,wide){DIRTY=false;{const q=$('#dq');if(q)q.remove()}if(!MH){MH=true;history.pushState({...(history.state||{}),mh:1},'')}themeSheet('');$('#mBody').innerHTML=h;$('#mBody').classList.toggle('wide',!!wide);$('#modal').hidden=false;$('#mBody').scrollTop=0;const f=$('#mBody').querySelector('input:not([type=checkbox]):not([type=file]),select,textarea');if(f&&matchMedia('(min-width:700px)').matches&&!wide)f.focus()}
 function closeModal(fromBack){if(MH&&fromBack!==true){MH=false;if(history.state&&history.state.mh)history.back()}DIRTY=false;{const q=$('#dq');if(q)q.remove()}$('#modal').hidden=true;$('#mBody').innerHTML='';if(deferred){deferred=false}render()}
@@ -2060,7 +2074,9 @@ A['save-player']=d=>{const name=$('#pName').value.trim();if(!name)return toast('
   $$('.pAttr').forEach(i=>{const v=i.value.trim();o.r=o.r||{};o.r[i.dataset.k]=/^\d+$/.test(v)?+v:v});
   const ov=parseInt($('#pOvr').value)||'';if(ov!==(+o.ovr||'')){o.ovr=ov;if(ov)o.hist=[...(o.hist||[]),{d:today(),ovr:ov}].slice(-20)}
   put('players',id,o);closeModal();toast('Saved')};
-A.releasePl=(d,b)=>{if(!guard()||!arm(b))return;const o=clone(S.players[d.id]);if(!o)return;const was=o.team;o.team='FA';put('players',d.id,o);closeModal();toast(`${o.name} released by the ${tshort(was)}; he's now a free agent`)};
+A.releasePl=d=>{if(!guard())return;const p=S.players[d.id];if(!p)return;askBox(`Release ${esc(p.name)}?`,`<p class="muted">He leaves the ${esc(tshort(p.team))} for free agency, and the release is added to Transactions.</p><label class="fld"><span>Date in the season (optional)</span><input id="rlD" placeholder="2/6" autocomplete="off"></label>`,`<button type="button" class="ghost" data-act="dqKeep">Cancel</button><button type="button" class="danger" data-act="releaseGo" data-id="${esc(d.id)}">Release</button>`)};
+A.releaseGo=d=>{const o=clone(S.players[d.id]);if(!o||!guard())return;const was=o.team||'FA',mv=[{p:o.name,from:was,to:'FA'}],id=uid(),x={season:meta().season,date:$('#rlD')?$('#rlD').value.trim():'',type:'Release',teams:[was],moves:mv,text:autoText('Release',mv),ts:Date.now()};
+  o.team='FA';put('players',d.id,o);put('tx',id,x);const lg=txStarLog(id,x,nameIndex());closeModal();toast(`${o.name} released by the ${tshort(was)}. Added to Transactions${lg?' and the League Log':''}.`,was)};
 A['del-player']=(d,b)=>{if(!arm(b))return;del('players',d.id);closeModal();toast('Player deleted')};
 
 /* ratings paste */
@@ -2244,19 +2260,47 @@ A.delStats=(d,b)=>{if(!arm(b))return;del('stats',d.id);toast('Stats removed')};
 
 /* transactions + log */
 const moveRow=m=>`<div class="mvr"><input class="mp" list="plNames" placeholder="Player" value="${esc(m.p||'')}" aria-label="Player" autocomplete="off"><span aria-hidden="true">→</span><select class="mt" aria-label="Moves to">${teamOpts(m.to||'',{blank:'To team…',fa:true})}</select><button type="button" class="ghost sm" data-act="rmRow" aria-label="Remove row">✕</button></div>`;
-const partRow=p=>`<div class="mvr pr"><select class="pt" aria-label="Team">${teamOpts(p.team||'',{blank:'Team…'})}</select><span aria-hidden="true">receive</span><input class="pg" value="${esc(p.gets||'')}" placeholder="Players, picks, cash" aria-label="Receives"><button type="button" class="ghost sm" data-act="rmRow" aria-label="Remove row">✕</button></div>`;
-function feedModal(kind,id,code){NQ=null;nqNew.clear();const isTx=kind==='tx',x=id?S[kind][id]||{}:{season:SZ(),type:'Trade',cat:'Milestone',teams:code?[code]:V.tab==='hq'?[meta().focus]:[]},teams=x.teams||[];
+const partRow=p=>`<div class="mvr pr"><select class="pt" data-chg="trTeam" aria-label="Team">${teamOpts(p.team||'',{blank:'Team…'})}</select><span aria-hidden="true">receive</span><input class="pg" data-inp="trGets" value="${esc(p.gets||'')}" placeholder="Obi Toppin, 2026 1st, cash" aria-label="Receives" autocomplete="off"><button type="button" class="ghost sm" data-act="rmRow" aria-label="Remove row">✕</button><div class="sug"></div></div>`;
+/* a trade logged before each team's haul was written down only lists its moves: turn those into "receives" rows */
+const partsOf=x=>{if(x.parts&&x.parts.length)return x.parts;const by=new Map();(x.moves||[]).forEach(m=>{if(m.to&&m.to!=='FA')by.set(m.to,[...(by.get(m.to)||[]),m.p])});return [...by].map(([team,ps])=>({team,gets:ps.join(', ')}))};
+/* reads the trade form: who moves where, which picks change hands, and the first name that needs an answer */
+const nqNot=new Set();
+const itemIs=(t,n)=>{const a=bare(t),b=bare(n);if(a===b)return true;const m=/^([a-z]{1,3}) (.+)$/.exec(a),i=b.indexOf(' ');return !!m&&i>0&&b.slice(i+1)===m[2]&&b.startsWith(m[1])};
+function trRead(old,fresh){const rows=$$('#pr .pr').map(r=>({el:r.querySelector('.pg'),team:r.querySelector('.pt').value})).map(r=>({...r,gets:r.el.value.trim()})).filter(r=>r.gets),teams=[...new Set(rows.map(r=>r.team).filter(Boolean))],moves=[],ask=[],om=old&&old.moves||[];
+  rows.forEach(r=>getsSplit(r.el.value).forEach(it=>{const b=bare(it.t);if(!b||NOTPL.test(it.t)||nqNot.has(b))return;const o=om.find(m=>m.to===r.team&&itemIs(it.t,m.p));if(o){moves.push({p:o.p,from:o.from===undefined?'':o.from,to:r.team});return}
+    if(nqNew.has(b)&&!nix().by.has(b)){moves.push({p:it.t,from:'',to:r.team});return}
+    const give=teams.filter(t=>t!==r.team),w=whoIs(it.t,fresh?give:teams);if(!w.p){ask.push({...it,el:r.el,many:w.c.length>1,teams:give});return}
+    const c=w.p.team||'FA',from=c!==r.team&&(fresh||teams.includes(c))?c:give.length===1?give[0]:'';moves.push({p:w.p.name,from,to:r.team,on:c})}));
+  const parts=rows.filter(r=>r.team).map(r=>({team:r.team,gets:r.gets}));return {rows,parts,teams,moves,ask,picks:pickPlan(parts)}}
+/* the line-by-line reading under the form */
+function trSee(){const box=$('#prSee');if(!box)return;const ap=$('#fApply'),t=trRead(FXO,!FXO||(ap&&ap.checked)),foc=document.activeElement,L=[];
+  t.moves.forEach(m=>L.push(m.on&&m.on===m.to&&!FXO?`<li class="q"><b>${esc(m.p)}</b> is already on the ${esc(tshort(m.to))}</li>`:`<li><b>${esc(m.p)}</b> ${m.from?esc(tshort(m.from))+' → ':'→ '}${esc(tshort(m.to)||'?')}${m.on&&m.on!=='FA'&&!FXO&&t.teams.length>1&&!t.teams.includes(m.on)?` <span class="nt">(the ${esc(tshort(m.on))} aren’t in this trade)</span>`:''}</li>`));
+  t.picks.forEach(x=>L.push(x.st==='move'?`<li><b>${esc(pkName(x))}</b> ${esc(tshort(x.from))} → ${esc(tshort(x.to))}${x.prot?` · ${esc(x.prot)} protected`:''}</li>`:x.st==='same'?`<li><b>${esc(pkName(x))}</b> is already with the ${esc(tshort(x.to))}</li>`:x.st==='swap'?`<li class="q"><b>${esc(x.txt)}</b>: set swaps by hand on NBA Draft</li>`:x.st==='none'?`<li class="q"><b>${esc(x.txt)}</b>: that draft isn't on the NBA Draft page yet</li>`:`<li class="q"><b>${esc(x.txt)}</b>: ${x.from?`the ${esc(tshort(x.from))} own that pick, so it won't move`:'not clear whose pick this is. Add the team, like 2026 1st (UTA)'}</li>`));
+  t.ask.forEach(a=>{if(a.el===foc&&a.b>=a.el.value.trimEnd().length)return;L.push(`<li class="q"><b>${esc(a.t)}</b> ${a.many?'could be more than one player':"isn't in your league"}</li>`)});
+  box.innerHTML=L.length?`<h4>${ap&&ap.checked?'What Will Move':'In This Trade'}</h4><ul>${L.join('')}</ul>`:''}
+/* suggestions for the item being typed: players by any part of the name, or the other teams' picks once a year is typed */
+function trSug(el){const row=el.closest('.pr'),box=row.querySelector('.sug'),to=row.querySelector('.pt').value,v=el.value,it=getsSplit(v).pop(),tail=v.slice(0,v.length);$$('#pr .sug').forEach(b=>{if(b!==box)b.innerHTML=''});
+  if(!it||/[+,;&]\s*$/.test(tail)){box.innerHTML='';return}const give=[...new Set($$('#pr .pt').map(s=>s.value))].filter(t=>t&&t!==to),raw=it.t.toLowerCase(),q=bare(it.t);let L=[];
+  if(/^20\d\d/.test(raw))L=pickRows().filter(p=>give.includes(p.owner)).map(p=>({t:`${p.year} ${p.r===1?'1st':'2nd'} (${p.orig})`,s:(p.owner===p.orig?'':'owned by '+tshort(p.owner))+(p.prot?' '+p.prot:'')})).filter(p=>p.t.toLowerCase().startsWith(raw)&&p.t.toLowerCase()!==raw).sort((a,b)=>a.t.localeCompare(b.t)).slice(0,8);
+  else if(q.length>=2&&!NOTPL.test(it.t)&&!nix().by.has(q)){const m=/^([a-z]{1,2}) (.*)$/.exec(q);L=[...nix().by.values()].filter(p=>p.team!==to||!to).filter(p=>(' '+p._b).includes(' '+q)||(m&&p._b.startsWith(m[1])&&p._b.slice(p._b.indexOf(' ')+1).startsWith(m[2]))).map(p=>({p,k:give.includes(p.team)?0:p.team&&p.team!=='FA'?1:2})).sort((a,b)=>a.k-b.k||(+b.p.ovr||0)-(+a.p.ovr||0)).slice(0,5).map(({p})=>({t:p.name,s:[p.team&&p.team!=='FA'?tshort(p.team):'Free agent',p.ovr].filter(Boolean).join(' · ')}))}
+  box.innerHTML=L.map(x=>`<button type="button" class="ghost sm nocap" data-act="trPick" data-t="${esc(x.t)}">${esc(x.t)}${x.s?` <small>${esc(x.s.trim())}</small>`:''}</button>`).join('')}
+I.trGets=t=>{trSug(t);trSee()};C.trTeam=()=>trSee();
+A.trPick=(d,b)=>{const el=b.closest('.pr').querySelector('.pg'),it=getsSplit(el.value).pop();if(!it)return;el.value=el.value.slice(0,it.a)+d.t+', ';DIRTY=true;b.parentNode.innerHTML='';el.focus();el.setSelectionRange(el.value.length,el.value.length);trSee()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('.pg')){const b=e.target.closest('.pr').querySelector('.sug button');if(b){e.preventDefault();b.click()}}});
+document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('.pg'))setTimeout(trSee,0)});
+let FXO=null;
+function feedModal(kind,id,code){NQ=null;nqNew.clear();nqNot.clear();FXO=kind==='tx'&&id?S.tx[id]||null:null;const isTx=kind==='tx',x=id?S[kind][id]||{}:{season:SZ(),type:'Trade',cat:'Milestone',teams:code?[code]:V.tab==='hq'?[meta().focus]:[]},teams=x.teams||[];
   openModal(`<h2>${id?'Edit':'Log a'} ${isTx?'transaction':'happening'}</h2>
   <div class="row"><label class="fld"><span>${isTx?'Type':'Category'}</span><select id="fType" data-chg="txType">${(isTx?TXT:NEWS).map(t=>opt(t,t,isTx?x.type:x.cat)).join('')}</select></label><label class="fld"><span>Season</span><select id="fSeason">${seasonsList().map(s=>opt(s,s,x.season||SZ())).join('')}</select></label><label class="fld"><span>Date</span><input id="fDate" value="${esc(x.date)}" placeholder="2/6"></label></div>
-  ${isTx?`<fieldset class="onlyTrade"><legend>What each team receives</legend><div id="pr">${(x.parts&&x.parts.length?x.parts:[{team:teams[0]},{team:teams[1]}]).map(partRow).join('')}</div><button type="button" class="ghost sm" data-act="addPart">Add a team</button></fieldset>`:''}
+  ${isTx?`<fieldset class="onlyTrade"><legend>What each team receives</legend><p class="legend" style="margin:0 0 8px">Separate players and picks with commas. Names are suggested as you type.</p><div id="pr">${(pts=>pts.length?pts:[{team:teams[0]},{team:teams[1]}])(x.type==='Trade'?partsOf(x):[]).map(partRow).join('')}</div><button type="button" class="ghost sm" data-act="addPart">Add a team</button><div id="prSee" class="prsee" aria-live="polite"></div></fieldset>`:''}
   <div class="row notTrade">${[0,1,2].map(i=>`<label class="fld"><span>Team ${i+1}${i?' (optional)':''}</span><select class="fTeam">${teamOpts(teams[i]||'',{blank:'—'})}</select></label>`).join('')}</div>
   ${isTx?`<fieldset class="onlyCoach"><legend>Coaching change</legend><div class="row"><label class="fld"><span>New head coach</span><input id="fCoach" placeholder="Leave blank if no change"></label></div><label class="chk"><input type="checkbox" id="fHot"> Put the current coach on the hot seat</label></fieldset>
-  <fieldset class="notCoach"><legend>Players on the move</legend><div id="mv">${(x.moves&&x.moves.length?x.moves:[{}]).map(moveRow).join('')}</div><button type="button" class="ghost sm" data-act="addMove">Add another player</button><label class="chk"><input type="checkbox" id="fApply"${id?'':' checked'}> Update rosters with these moves</label></fieldset>`:''}
+  <fieldset class="mvOnly"><legend>Players on the move</legend><div id="mv">${(x.moves&&x.moves.length?x.moves:[{}]).map(moveRow).join('')}</div><button type="button" class="ghost sm" data-act="addMove">Add another player</button></fieldset><label class="chk notCoach" style="margin:0 0 12px"><input type="checkbox" id="fApply" data-chg="trTeam"${id?'':' checked'}> <span id="fApplyT">Update rosters with these moves</span></label>`:''}
   ${isTx?`<fieldset class="onlySign"><legend>Contract</legend>${ctFields('tc',x.type&&['Signing','Re-signing','Extension'].includes(x.type)?ctTerms(x.note||x.text):'')}<p class="legend" style="margin:0">Sets the contract of the first player above, and is added to the details. An extension starts when his current deal ends.</p></fieldset>`:''}
-  <label class="fld"><span>${isTx?'Details (leave blank and it is written for you)':'What happened'}</span><textarea id="fText" style="min-height:80px" placeholder="${isTx?'Contract, protections, conditions…':'Markkanen drops 52 in a win over Boston'}">${esc(x.parts&&x.parts.length?(x.note||''):x.text)}</textarea></label>
+  <label class="fld"><span>${isTx?'Details (leave blank and it is written for you)':'What happened'}</span><textarea id="fText" style="min-height:80px" placeholder="${isTx?'Contract, protections, conditions…':'Markkanen drops 52 in a win over Boston'}">${esc(x.parts&&x.parts.length?(x.note||''):isTx&&x.text===autoText(x.type,x.moves||[])?'':x.text)}</textarea></label>
   ${isTx?'':`<label class="chk"><input type="checkbox" id="fStar"${x.star?' checked':''}> Notable: pin it on the HQ page</label>`}
   <div class="mbar">${id?`<button class="ghost danger grow" data-act="del-${kind}" data-id="${esc(id)}" data-label="Delete">Delete</button>`:''}<button class="ghost" data-act="close">Cancel</button><button data-act="save-${kind}" data-id="${esc(id||'')}">Save</button></div>`);if(isTx)txVis()}
-function txVis(){const t=$('#fType')?$('#fType').value:'';$$('.onlyTrade').forEach(e=>e.hidden=t!=='Trade');$$('.notTrade').forEach(e=>e.hidden=t==='Trade');$$('.onlyCoach').forEach(e=>e.hidden=t!=='Coaching');$$('.onlySign').forEach(e=>e.hidden=!['Signing','Re-signing','Extension'].includes(t));$$('.notCoach').forEach(e=>e.hidden=t==='Coaching')}
+function txVis(){const t=$('#fType')?$('#fType').value:'';$$('.onlyTrade').forEach(e=>e.hidden=t!=='Trade');$$('.notTrade').forEach(e=>e.hidden=t==='Trade');$$('.onlyCoach').forEach(e=>e.hidden=t!=='Coaching');$$('.onlySign').forEach(e=>e.hidden=!['Signing','Re-signing','Extension'].includes(t));$$('.notCoach').forEach(e=>e.hidden=t==='Coaching');$$('.mvOnly').forEach(e=>e.hidden=t==='Coaching'||t==='Trade');const a=$('#fApplyT');if(a)a.textContent=t==='Trade'?'Update rosters and pick ownership with this trade':'Update rosters with these moves';trSee()}
 C.txType=()=>txVis();
 A['new-tx']=d=>guard()&&feedModal('tx','',d.code);
 A.logPick=()=>{if(!guard())return;openModal(`<h2>What Are You Logging?</h2><div class="g2" style="margin:12px 0 4px">
@@ -2265,37 +2309,45 @@ A.logPick=()=>{if(!guard())return;openModal(`<h2>What Are You Logging?</h2><div 
   <div class="mbar"><button class="ghost" data-act="close">Cancel</button></div>`)};A['edit-tx']=d=>guard()&&feedModal('tx',d.id);
 A['new-news']=()=>guard()&&feedModal('news','');A['edit-news']=d=>guard()&&feedModal('news',d.id);
 A.addMove=()=>$('#mv').insertAdjacentHTML('beforeend',moveRow({}));A.addPart=()=>$('#pr').insertAdjacentHTML('beforeend',partRow({}));
-A.rmRow=(d,b)=>{const r=b.closest('.mvr'),sib=r.parentNode.querySelectorAll('.mvr');if(sib.length>1)r.remove();else r.querySelectorAll('input,select').forEach(e=>e.value='')};
+A.rmRow=(d,b)=>{const r=b.closest('.mvr'),sib=r.parentNode.querySelectorAll('.mvr');DIRTY=true;if(sib.length>1)r.remove();else r.querySelectorAll('input,select').forEach(e=>e.value='');trSee()};
 function autoText(type,moves){if(!moves.length)return '';const sn=c=>c==='FA'?'Free agency':tshort(c)||'Unknown team',by={};
   if(type==='Release'||type==='Buyout')return moves.map(m=>`${sn(m.from)} ${type==='Buyout'?'buy out':'release'} ${m.p}`).join('; ');
   moves.forEach(m=>(by[m.to||'']=by[m.to||'']||[]).push(m.p));const v={'Signing':'sign','Re-signing':'re-sign','Extension':'extend','Waiver claim':'claim','Draft pick':'draft'}[type]||'add';
   return Object.entries(by).map(([c,ps])=>`${c?sn(c):'Unassigned'} ${v} ${andList(ps)}`).join('; ')}
 /* a player name in the form that isn't in the league: ask who was meant before anything is saved. Answering re-runs the save. */
 let NQ=null;const nqNew=new Set();
-function nameAsk(name,el,teams,d){NQ={name,el,d};const L=closeNames(name,teams);let q=$('#nmq');if(!q){q=document.createElement('div');q.id='nmq';q.className='nmq';q.setAttribute('role','alert');$('#mBody .mbar').before(q)}
-  q.innerHTML=`<p><b>“${esc(name)}” isn’t in your league.</b>${L.length?' Did you mean:':' Check the spelling, or add them.'}</p><div class="btns">${L.map(p=>`<button type="button" class="nocap" data-act="nmPick" data-n="${esc(p.name)}">${esc(p.name)} <small>${esc([p.team&&p.team!=='FA'?tshort(p.team):'Free agent',p.pos,p.ovr].filter(Boolean).join(' · '))}</small></button>`).join('')}<button type="button" class="ghost" data-act="nmNew">Add as a new player</button><button type="button" class="ghost" data-act="nmFix">Let me fix it</button></div>`;
+function nameAsk(name,el,teams,d,it){NQ={name,el,d,it};const L=closeNames(name,teams);let q=$('#nmq');if(!q){q=document.createElement('div');q.id='nmq';q.className='nmq';q.setAttribute('role','alert');$('#mBody .mbar').before(q)}
+  q.innerHTML=`<p>${it&&it.many?`<b>“${esc(name)}” could be more than one player.</b> Which one?`:`<b>“${esc(name)}” isn’t in your league.</b>${L.length?' Did you mean:':' Check the spelling, or add them.'}`}</p><div class="btns">${L.map(p=>`<button type="button" class="nocap" data-act="nmPick" data-n="${esc(p.name)}">${esc(p.name)} <small>${esc([p.team&&p.team!=='FA'?tshort(p.team):'Free agent',p.pos,p.ovr].filter(Boolean).join(' · '))}</small></button>`).join('')}${it&&it.many?'':'<button type="button" class="ghost" data-act="nmNew">Add as a new player</button>'}${it?'<button type="button" class="ghost" data-act="nmNot">Not a player</button>':''}<button type="button" class="ghost" data-act="nmFix">Let me fix it</button></div>`;
   q.scrollIntoView({block:'nearest'});const b=q.querySelector('button');if(b)b.focus({preventScroll:true})}
 const nmDone=()=>{const q=$('#nmq');if(q)q.remove()};
-A.nmPick=d=>{if(!NQ)return;NQ.el.value=d.n;const k=NQ.d;nmDone();A['save-tx'](k)};
+A.nmPick=d=>{if(!NQ)return;const e=NQ.el,it=NQ.it;e.value=it?e.value.slice(0,it.a)+d.n+e.value.slice(it.b):d.n;const k=NQ.d;nmDone();A['save-tx'](k)};
+A.nmNot=()=>{if(!NQ)return;nqNot.add(bare(NQ.name));const k=NQ.d;nmDone();A['save-tx'](k)};
 A.nmNew=()=>{if(!NQ)return;nqNew.add(bare(NQ.name));const k=NQ.d;nmDone();A['save-tx'](k)};
-A.nmFix=()=>{if(!NQ)return;const e=NQ.el;nmDone();if(e&&e.isConnected){e.focus();e.select&&e.select()}};
+A.nmFix=()=>{if(!NQ)return;const e=NQ.el;nmDone();if(e&&e.isConnected){e.focus();if(NQ.it)e.setSelectionRange(NQ.it.a,NQ.it.b);else e.select&&e.select()}};
 A['save-tx']=d=>{const id=d.id||uid(),old=S.tx[id],type=$('#fType').value,idx=nameIndex();nmDone();
-  if(type!=='Coaching'){const tms=$$('#mv .mt,.fTeam').map(s=>s.value).filter(Boolean);for(const i of $$('#mv .mp')){const v=i.value.trim();if(!v||idx.has(bare(v))||nqNew.has(bare(v)))continue;const w=whoIs(v,tms);if(w.p){i.value=w.p.name;continue}nameAsk(v,i,tms,d);return}}
+  const app=!!($('#fApply')&&$('#fApply').checked);let tr=null;
+  if(type==='Trade'){tr=trRead(old,!old||app);const nt=tr.rows.find(r=>!r.team);if(nt){toast(`Choose the team that receives “${nt.gets}”`);return}const q=(!old||app)&&tr.ask[0];if(q){nameAsk(q.t,q.el,q.teams,d,q);return}}
+  else if(type!=='Coaching'){const tms=$$('#mv .mt,.fTeam').map(s=>s.value).filter(Boolean);for(const i of $$('#mv .mp')){const v=i.value.trim();if(!v||idx.has(bare(v))||nqNew.has(bare(v)))continue;const w=whoIs(v,tms);if(w.p){i.value=w.p.name;continue}nameAsk(v,i,tms,d);return}}
   let teams=[],parts=[],moves=[];const extra=$('#fText').value.trim();
-  if(type!=='Coaching'){moves=$$('#mv .mvr').map(r=>({p:r.querySelector('.mp').value.trim(),to:r.querySelector('.mt').value})).filter(m=>m.p);
+  if(type==='Trade')moves=tr.moves.map(({p,from,to})=>({p,from,to}));
+  else if(type!=='Coaching'){moves=$$('#mv .mvr').map(r=>({p:r.querySelector('.mp').value.trim(),to:r.querySelector('.mt').value})).filter(m=>m.p);
     moves.forEach(m=>{const om=(old&&old.moves||[]).find(o=>bare(o.p)===bare(m.p)),p=idx.get(bare(m.p));m.from=om&&om.from!==undefined?om.from:(p?p.team||'FA':'')})}
-  if(type==='Trade'){parts=$$('#pr .pr').map(r=>({team:r.querySelector('.pt').value,gets:r.querySelector('.pg').value.trim()})).filter(p=>p.team&&p.gets);teams=[...new Set(parts.map(p=>p.team))]}
+  if(type==='Trade'){parts=tr.parts.map(p=>({team:p.team,gets:p.gets.replace(/[\s,;+&]+$/,'')}));teams=[...tr.teams]}
   else teams=[...new Set($$('.fTeam').map(s=>s.value).filter(Boolean))];
   moves.forEach(m=>[m.from,m.to].forEach(c=>{if(c&&c!=='FA'&&!teams.includes(c))teams.push(c)}));
   const text=type==='Trade'&&parts.length?parts.map(p=>`${tshort(p.team)} receive ${p.gets}`).join('; '):(extra||autoText(type,moves));if(!text)return toast('Add what each team receives, a player, or some details');
-  const o={season:$('#fSeason').value,date:$('#fDate').value.trim(),type,teams,moves,text,ts:old&&old.ts||Date.now()};if(parts.length){o.parts=parts;if(extra)o.note=extra}if(old&&old.src)o.src=old.src;put('tx',id,o);
-  let n=0;if($('#fApply')&&$('#fApply').checked&&type!=='Coaching')moves.forEach(m=>{if(!m.to)return;const p=idx.get(bare(m.p));if(p){if((p.team||'FA')!==m.to){const q=clone(S.players[p.id]);q.team=m.to;put('players',p.id,q);n++}}else{put('players',pid(m.p),{name:m.p,team:m.to,pos:'',ovr:'',contract:'',notes:'',r:{},b:{},hist:[]});n++}});
+  const o={season:$('#fSeason').value,date:$('#fDate').value.trim(),type,teams,moves,text,ts:old&&old.ts||Date.now()};if(parts.length){o.parts=parts;if(extra)o.note=extra}if(old&&old.src)o.src=old.src;
+  /* what this entry changed is kept on it, so deleting it can put things back: pk = picks that changed hands, cw = a contract it replaced */
+  if(old&&old.pk&&type==='Trade')o.pk=old.pk;if(old&&old.cw)o.cw=old.cw;let pn=0,pq=[];
+  if(tr&&app){const docs={};tr.picks.forEach(x=>{if(x.st==='same')return;if(x.st!=='move'){pq.push(x.txt);return}const doc=docs[x.id]=docs[x.id]||clone(S.picks[x.id]),row=doc.rows[x.i];row.owner=x.to;const e={y:x.y,r:x.r,orig:x.orig,from:x.from,to:x.to};if(x.prot&&!row.prot){row.prot=x.prot;e.prot=x.prot}o.pk=[...(o.pk||[]).filter(k=>!(k.y===e.y&&k.r===e.r&&k.orig===e.orig)),e];pn++});Object.entries(docs).forEach(([k,v])=>put('picks',k,v))}
+  let n=0;if(app&&type!=='Coaching')moves.forEach(m=>{if(!m.to)return;const p=idx.get(bare(m.p));if(p){if((p.team||'FA')!==m.to){const q=clone(S.players[p.id]);q.team=m.to;put('players',p.id,q);n++}}else{put('players',pid(m.p),{name:m.p,team:m.to,pos:'',ovr:'',contract:'',notes:'',r:{},b:{},hist:[]});n++}});
   if(type==='Coaching'&&teams[0]){const t=clone(S.teams[teams[0]]),nc=$('#fCoach').value.trim();if(nc){if(t.coach)t.coachHistory=[...(t.coachHistory||[]),{coach:t.coach,until:o.date||md()}];t.coach=nc;t.hotSeat=false;t.hotSeatSince=''}if($('#fHot').checked){t.hotSeat=true;t.hotSeatSince=o.date||md()}if(nc||$('#fHot').checked)put('teams',teams[0],t)}
   /* a signing, re-signing or extension with terms like 2+1(tm)/$22m sets that player's contract (an extension waits until his current deal ends) */
-  let ct='';if(['Signing','Re-signing','Extension'].includes(type)){const fromF=$('#tcY')?ctRead('tc'):'',terms=fromF||ctTerms(extra||text);if(fromF&&!norm(o.text).includes(norm(fromF))){o.text=o.text+', '+fromF;put('tx',id,o)}if(terms){const ix=nameIndex(),pl=(moves[0]&&ix.get(bare(moves[0].p)))||[...ix.values()].filter(p=>/\s/.test(String(p.name||'').trim())).sort((a,b)=>String(b.name).length-String(a.name).length).find(p=>norm(text+' '+extra).includes(norm(p.name)));
-    if(pl){const q=clone(S.players[pl.id]);if(type==='Extension')q.ctx=terms;else{q.contract=terms;delete q.ctDue}put('players',pl.id,q);ct=` ${pl.name}'s ${type==='Extension'?'extension':'contract'} is now ${terms}.`}}}
-  const lg=txStarLog(id,o,idx);
-  closeModal();toast((n?`Saved, and ${n} roster ${n===1?'move':'moves'} made.`:'Saved.')+ct+(lg?' Added to the League Log.':''),teams.length===1?teams[0]:undefined)};
+  let ct='';if(['Signing','Re-signing','Extension'].includes(type)){const fromF=$('#tcY')?ctRead('tc'):'',terms=fromF||ctTerms(extra||text);if(fromF&&!norm(o.text).includes(norm(fromF)))o.text=o.text+', '+fromF;if(terms){const ix=nameIndex(),pl=(moves[0]&&ix.get(bare(moves[0].p)))||[...ix.values()].filter(p=>/\s/.test(String(p.name||'').trim())).sort((a,b)=>String(b.name).length-String(a.name).length).find(p=>norm(text+' '+extra).includes(norm(p.name)));
+    if(pl){const q=clone(S.players[pl.id]),ck=type==='Extension'?'ctx':'contract',cw=old&&old.cw&&old.cw.p===pl.id&&old.cw.k===ck?old.cw.was:q[ck]||'';if(cw!==terms)o.cw={p:pl.id,k:ck,was:cw,now:terms};if(type==='Extension')q.ctx=terms;else{q.contract=terms;delete q.ctDue}put('players',pl.id,q);ct=` ${pl.name}'s ${type==='Extension'?'extension':'contract'} is now ${terms}.`}}}
+  put('tx',id,o);const lg=txStarLog(id,o,idx);
+  const did=[n&&`${n} roster ${n===1?'move':'moves'} made`,pn&&`${pn} ${pn===1?'pick':'picks'} moved`].filter(Boolean).join(' and ');
+  closeModal();toast((did?`Saved: ${did}.`:'Saved.')+(pq.length?` Set ${andList(pq.map(t=>'“'+t+'”'))} by hand on NBA Draft.`:'')+ct+(lg?' Added to the League Log.':''),teams.length===1?teams[0]:undefined)};
 /* a transaction that involves a player rated STAR_OVR or better gets its own League Log entry (id tx_<transaction id>), kept in step when the transaction is edited or deleted */
 const STAR_OVR=88;
 function txStars(o,idx){if(o.type==='Coaching')return [];const seen=new Map(),add=p=>{if(p&&(+p.ovr||0)>=STAR_OVR&&!seen.has(p.id))seen.set(p.id,p)};
@@ -2346,7 +2398,18 @@ A.ctApply=()=>{if(!guard())return;let fa=0,re=0,ex=0;$$('.ctc').forEach(s=>{cons
   closeModal();toast([fa&&`${fa} to free agency`,re&&`${re} re-signed`,ex&&`${ex} option${ex===1?'':'s'} exercised`].filter(Boolean).join(', ')||'Nothing changed')};
 A['save-news']=d=>{const id=d.id||uid(),old=S.news[id],text=$('#fText').value.trim();if(!text)return toast('Describe what happened');
   put('news',id,{season:$('#fSeason').value,date:$('#fDate').value.trim(),cat:$('#fType').value,teams:[...new Set($$('.fTeam').map(s=>s.value).filter(Boolean))],text,star:$('#fStar').checked,ts:old&&old.ts||Date.now()});closeModal();toast('Saved')};
-A['del-tx']=(d,b)=>{if(!arm(b))return;del('tx',d.id);if(S.news['tx_'+d.id]&&S.news['tx_'+d.id].auto)del('news','tx_'+d.id);closeModal();toast('Deleted. Rosters were not changed back.')};
+/* what deleting a transaction can put back: only things still as the transaction left them. Entries from the workbook didn't move anyone in the app, so theirs start unticked. */
+function txUndo(id){const x=S.tx[id];if(!x)return [];const idx=nameIndex(),L=[],mine=(x.moves||[]).length>0,mv=mine?x.moves:x.type==='Trade'?partsOf(x).flatMap(p=>{const T=partsOf(x).map(q=>q.team),give=T.filter(t=>t!==p.team);return give.length!==1?[]:getsItems(p.gets).filter(i=>!NOTPL.test(i)).map(i=>whoIs(i,[p.team]).p).filter(q=>q&&q.team===p.team).map(q=>({p:q.name,from:give[0],to:p.team}))}):[];
+  mv.forEach(m=>{const p=idx.get(bare(m.p));if(!p||!m.to||(p.team||'FA')!==m.to||m.from===m.to)return;
+    if(m.from)L.push({on:mine,t:m.from==='FA'?`Make ${p.name} a free agent again`:`Put ${p.name} back on the ${tshort(m.from)}`,f:()=>{const q=clone(S.players[p.id]);q.team=m.from;put('players',p.id,q)}});
+    else if(mine&&!p.ovr&&!(p.hist||[]).length)L.push({on:true,rm:p.id,t:`Remove ${p.name}, who was added by this transaction`,f:()=>del('players',p.id)})});
+  (x.pk||[]).forEach(k=>{const e=Object.entries(S.picks).find(([,d])=>String(d.year)===k.y),i=e?e[1].rows.findIndex(r=>r.r===k.r&&r.orig===k.orig):-1;if(i<0||e[1].rows[i].owner!==k.to)return;
+    L.push({on:true,t:`Give the ${pkName(k)} pick back to the ${tshort(k.from)}`,f:()=>{const doc=clone(S.picks[e[0]]);doc.rows[i].owner=k.from;if(k.prot&&doc.rows[i].prot===k.prot)doc.rows[i].prot='';put('picks',e[0],doc)}})});
+  const c=x.cw,cp=c&&S.players[c.p],gone=L.some(u=>u.rm&&c&&u.rm===c.p);if(cp&&!gone&&(cp[c.k]||'')===c.now)L.push({on:true,t:c.was?`Set ${cp.name}’s ${c.k==='ctx'?'extension':'contract'} back to ${c.was}`:`Clear ${cp.name}’s ${c.k==='ctx'?'extension':'contract'} (${c.now})`,f:()=>{const q=clone(S.players[c.p]);if(c.was)q[c.k]=c.was;else if(c.k==='ctx')delete q.ctx;else q.contract='';put('players',c.p,q)}});
+  return L}
+A['del-tx']=d=>{if(!guard()||!S.tx[d.id])return;const L=txUndo(d.id),x=S.tx[d.id];
+  askBox('Delete this transaction?',`<p class="muted" style="margin:0 0 8px">${esc(rcvFix(x.text||x.type||''))}</p>${L.length?`<h4>Also Undo</h4>${L.map((u,i)=>`<label class="chk"><input type="checkbox" class="undo" value="${i}"${u.on?' checked':''}> <span>${esc(u.t)}</span></label>`).join('')}${L.some(u=>u.on)?'':'<p class="legend">These came from your workbook, so tick only what you want changed.</p>'}`:`<p class="muted small">${x.type==='Coaching'?'This won’t change any team’s coach.':'There are no roster moves to undo.'}</p>`}`,`<button type="button" class="ghost" data-act="dqKeep">Keep it</button><button type="button" class="danger" data-act="delTxGo" data-id="${esc(d.id)}">Delete</button>`)};
+A.delTxGo=d=>{const L=txUndo(d.id),on=$$('#dq .undo:checked').map(e=>L[+e.value]).filter(Boolean);on.forEach(u=>u.f());del('tx',d.id);if(S.news['tx_'+d.id]&&S.news['tx_'+d.id].auto)del('news','tx_'+d.id);closeModal();toast(on.length?`Deleted, and ${on.length} ${on.length===1?'change':'changes'} undone.`:L.length?'Deleted. Rosters were left as they are.':'Deleted.')};
 A['del-news']=(d,b)=>{if(!arm(b))return;del('news',d.id);closeModal();toast('Deleted')};
 
 /* draft picks */
@@ -2366,7 +2429,7 @@ function bkEdit(fn){if(!guard())return;const id=bkId(),b=clone(S.brackets[id]||{
 const pk=k=>{const [c,r,i]=k.split('-');return [c,+r,+i]};
 A.bk=d=>{V.bk=d.k;render()};
 A.pick=d=>bkEdit(b=>{const s=b.s[d.k]||{},g=s.g||{};if(Object.values(g).some(v=>v>=4)){toast('That series is decided by game wins; adjust the wins instead');return false}s.w=s.w===d.t?'':d.t;b.s[d.k]=s});
-A.gm=d=>bkEdit(b=>{const [c,r,i]=pk(d.k),[x,y]=bkSides(b,c,r,i),o=d.t===x?y:x,s=b.s[d.k]||{},g={};g[x]=(s.g||{})[x]||0;g[y]=(s.g||{})[y]||0;const n=Math.max(0,Math.min(4,g[d.t]+ +d.d));if(n===g[d.t])return false;if(n===4&&g[o]>=4)g[o]=3;g[d.t]=n;s.g=g;b.s[d.k]=s});
+A.gm=d=>bkEdit(b=>{const [c,r,i]=pk(d.k),[x,y]=bkSides(b,c,r,i),o=d.t===x?y:x,s=b.s[d.k]||{},g={};g[x]=(s.g||{})[x]||0;g[y]=(s.g||{})[y]||0;const n=Math.max(0,Math.min(4,g[d.t]+ +d.d));if(n===g[d.t])return false;if(n===4&&g[o]>=4)g[o]=3;g[d.t]=n;s.g=g;delete s.w;b.s[d.k]=s});
 C.seed=t=>bkEdit(b=>{const c=t.dataset.c,i=+t.dataset.i;b.seeds[c]=Array.from({length:10},(_,j)=>(b.seeds[c]||[])[j]||'');const prev=b.seeds[c].indexOf(t.value);if(t.value&&prev>=0&&prev!==i)b.seeds[c][prev]=b.seeds[c][i];b.seeds[c][i]=t.value});
 A.fillSeeds=()=>{const s=SZ();if(!['R','F'].some(c=>standings(s,c).some(r=>r.g)))return toast('Enter some standings first');bkEdit(b=>{for(const c of ['R','F'])b.seeds[c]=standings(s,c).slice(0,10).map(r=>r.code)});toast('Seeds filled from the standings')};
 A.copyProj=()=>{const p=S.brackets[bkId('projected')];if(!p)return;bkEdit(b=>{b.seeds=clone(p.seeds)})};
@@ -2430,8 +2493,16 @@ C.logo=t=>{const f=t.files&&t.files[0];if(!f||!guard())return;const img=new Imag
 A.rmLogo=d=>{if(!guard())return;const m=meta();m.conf[d.c].logo='';saveMeta({conf:m.conf})};
 A.export=async()=>{const txt=JSON.stringify({app:'mynba-tracker',version:2,exported:new Date().toISOString(),data:Object.fromEntries(COLS.map(c=>[c,S[c]]))});
   return saveOrCopy(`mynba-backup-${today()}.json`,txt,'application/json','backup')};
-C.restore=async t=>{const f=t.files&&t.files[0];if(!f||!guard())return;try{const j=JSON.parse(await f.text());if(j.app!=='mynba-tracker'||!j.data)throw 0;let n=0;
-  for(const c of COLS)for(const [id,o] of Object.entries(j.data[c]||{}))if(o&&typeof o==='object'&&/^[A-Za-z0-9_.~:@+-]{1,200}$/.test(id)){put(c,id,o);n++}toast(`Restored ${n} items`)}catch(e){toast('That file is not a backup from this app')}t.value=''};
+/* restore: read the file, say what it would change, and only then write. Items that already match are left alone. */
+let RSF=null;
+const canon=o=>Array.isArray(o)?o.map(canon):o&&typeof o==='object'?Object.fromEntries(Object.keys(o).sort().map(k=>[k,canon(o[k])])):o;
+C.restore=async t=>{const f=t.files&&t.files[0];if(!f||!guard())return;let j;try{j=JSON.parse(await f.text());if(j.app!=='mynba-tracker'||!j.data)throw 0}catch(e){t.value='';toast('That file is not a backup from this app');return}t.value='';
+  const L=[];let same=0,add=0,newer=0;for(const c of COLS){const B=j.data[c]||{};for(const [id,o] of Object.entries(B))if(o&&typeof o==='object'&&/^[A-Za-z0-9_.~:@+-]{1,200}$/.test(id)){const cur=S[c][id];if(cur&&JSON.stringify(canon(cur))===JSON.stringify(canon(o)))same++;else{L.push([c,id,o]);if(!cur)add++}}newer+=Object.keys(S[c]).filter(id=>!B[id]).length}
+  RSF=L;const ct=c=>Object.keys(j.data[c]||{}).length,when=j.exported?new Date(j.exported):null,mt=(j.data.league||{}).meta||{};
+  openModal(`<h2>Restore this backup?</h2><p>${when&&!isNaN(when)?`Saved ${esc(when.toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}. `:''}${mt.season?`Season ${esc(mt.season)}, `:''}${ct('players')} players, ${ct('tx')} transactions, ${ct('news')} log entries.</p>
+  ${L.length?`<ul class="rsl"><li><b>${L.length-add}</b> ${L.length-add===1?'item':'items'} in your league will be overwritten with the backup’s version.</li>${add?`<li><b>${add}</b> ${add===1?'item is':'items are'} missing from your league and will be added.</li>`:''}<li><b>${same}</b> already match.</li>${newer?`<li><b>${newer}</b> newer ${newer===1?'item that isn’t':'items that aren’t'} in the backup will stay.</li>`:''}</ul><p class="muted">There’s no undo, so export a backup of your league as it is now first.</p>`:'<p class="muted">Your league already matches this backup, so there’s nothing to restore.</p>'}
+  <div class="mbar">${L.length?'<button class="ghost grow" data-act="export">Export a backup first</button>':''}<button class="ghost" data-act="close">${L.length?'Cancel':'Close'}</button>${L.length?'<button class="danger" data-act="restoreGo">Restore</button>':''}</div>`)};
+A.restoreGo=()=>{if(!guard()||!RSF)return;const L=RSF;RSF=null;L.forEach(([c,id,o])=>put(c,id,o));closeModal();toast(`Restored ${L.length} ${L.length===1?'item':'items'}`)};
 
 /* spreadsheet import */
 let XL=null;
