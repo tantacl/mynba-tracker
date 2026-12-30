@@ -2731,7 +2731,7 @@ A.blurbGen=async(d,btn)=>{const c=d.code,ta=$('#etB'),msg=$('#etBm'),was=btn.tex
   try{const r=await blurbAsk([c]);if(!r[c])throw new Error('empty');ta.value=r[c];if(msg)msg.textContent='Written by Claude. Edit it if you like, then Save.'}
   catch(e){if(!(e&&e.code==='declined')){ta.value=blurbAuto(c);if(msg)msg.textContent=e&&e.code==='none'?'Claude isn’t available here, so this one is written from your data. Edit it, then Save.':'Claude couldn’t answer just now, so this one is written from your data. Edit it, then Save.'}}
   btn.disabled=false;btn.textContent=was};
-A.blurbAll=async(d,btn)=>{if(!guard())return;if(!(smP&&await smP))return toast('Generate All needs Claude: open the tracker in Claude or the desktop app');if(!arm(btn))return;
+A.blurbAll=async(d,btn)=>{if(!guard())return;if(!(smP&&await smP))return toast('This site can’t reach Claude. Ask for new blurbs in Claude Code, or use Generate Team Blurb for one team');if(!arm(btn))return;
   const msg=$('#etBm'),cur=($('#etB')&&$('[data-act=blurbGen]'))?$('[data-act=blurbGen]').dataset.code:'',rest=tt_().map(t=>t.code).filter(c=>c!==cur);
   /* the team you're editing goes first; the rest run in a fresh random order each time, so a failed run doesn't keep stopping on the same teams */
   for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
@@ -2781,7 +2781,7 @@ function gsMerge(j){const scr=String((j&&(j.screen||j.mode))||'').toLowerCase(),
   GSI.rows.set(key,o)})}
 function gsStats(o){const s={},gp=o.raw.gp&&o.raw.gp.v;Object.entries(o.raw).forEach(([k,{v,mode}])=>{if(v==null)return;let x=v;if(GS_PCT.has(k)&&x>0&&x<=1)x*=100;if(mode==='totals'){if(!gp)return;x/=gp}const dp=k==='gp'||k==='gs'?0:k==='ftr'?2:1;s[k]=Math.round(x*10**dp)/10**dp});return s}
 A.gsRead=async(d,btn)=>{const files=[...(($('#gsFiles')||{}).files||[])],out=$('#gsOut');if(!files.length)return toast('Pick one or more screenshots first');
-  const sm=smP?await smP:null;if(!sm){out.innerHTML=emptyBox('Reading screenshots needs Claude.','Open the tracker in Claude or the desktop app and try again.');return}
+  const sm=smP?await smP:null;if(!sm){out.innerHTML=emptyBox('Reading screenshots needs Claude.','This site can’t reach Claude. Send the screenshots in Claude Code instead.');return}
   let lim=null;try{lim=typeof sm.limits==='function'?await sm.limits():null}catch(e){}if(lim&&!lim.images){out.innerHTML=emptyBox('Claude can’t read images here.','Try again in the Claude desktop app or on claude.ai.');return}
   btn.disabled=true;GSI={rows:new Map(),files:0,errs:[]};
   for(let i=0;i<files.length;i++){out.innerHTML=`<p class="muted">Reading screenshot ${i+1} of ${files.length}…</p>`;
