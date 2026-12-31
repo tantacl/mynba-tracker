@@ -1,7 +1,7 @@
 """MyNBA Tracker helper.
 
-The MyNBA Tracker desktop app writes this file and runs it for you. You can
-also run it yourself from a Command Prompt:
+The app's Update Ratings button runs this on GitHub's computers (see pull.py).
+You can also run it yourself from PowerShell or a Command Prompt:
 
     py mynba_tools.py ratings --out ratings.json            (all 30 teams)
     py mynba_tools.py ratings --out ratings.json --teams utah-jazz,boston-celtics
@@ -9,12 +9,13 @@ also run it yourself from a Command Prompt:
     py mynba_tools.py stats --season 2027 --out stats.json  (2026-27 season)
     py mynba_tools.py shoes --out shoes.json --players "LaMelo Ball|Jayson Tatum"
 
-Then use "Import A File" in the app to bring the .json file in.
+Then use the app's import buttons to bring the .json file in.
 
-ratings: your 2kratings scraper (Selenium + Chrome), unchanged in what it
-         reads: overall, position, classic attributes, intangibles,
-         potential and badges for every player on each team page.
-stats:   games, minutes, FGA and 3PA totals from Basketball Reference via
+ratings: 2kratings through Chrome (Selenium): overall, position, archetype,
+         height, category ratings, classic attributes, intangibles,
+         potential, badges and hot zones for every player on each team page.
+stats:   the app gets these from ESPN by itself; this is a spare. Games,
+         minutes, FGA and 3PA totals from Basketball Reference via
          basketball_reference_web_scraper, turned into FGA/36 and 3PA/36.
 shoes:   the shoe model (brand and model, no colorway) each player wore in
          his last 10 games, from the game logs on colendri.com.
@@ -24,7 +25,7 @@ import json
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 def emit(kind, **kw):
@@ -52,35 +53,14 @@ ALL_TEAMS = [
 
 
 # ---------------------------------------------------------------- ratings
-NOTICE = {"closed": 0}
-
-
-def close_adblock_notice(driver, By):
-    """2kratings shows "Looks like your ad blocker is on" because the scraper's
-    Chrome skips ads; take the notice's own "Continue without supporting us"."""
-    for el in driver.find_elements(By.XPATH, "//*[normalize-space(text())='Continue without supporting us']"):
-        try:
-            try:
-                el.click()
-            except Exception:
-                driver.execute_script("arguments[0].click();", el)
-            NOTICE["closed"] += 1
-            if NOTICE["closed"] == 1:
-                emit("log", msg="Closed 2kratings' ad-blocker notice (Continue without supporting us)")
-            return True
-        except Exception:
-            continue
-    return False
-
-
-CATEGORIES = ("Outside Scoring", "Inside Scoring", "Playmaking", "Athleticism", "Defense", "Rebounding")
 HOT_ZONES = ("Under_the_Basket", "Close_Left", "Close_Middle", "Close_Right",
              "Mid_Left", "Mid_Elbow_Left", "Mid_Middle", "Mid_Elbow_Right", "Mid_Right",
              "Three_Left", "Three_Elbow_Left", "Three_Middle", "Three_Elbow_Right", "Three_Right")
+REQUIRED = ("Close Shot", "Mid-Range Shot", "Three-Point Shot", "Layup")
 
 
 def zone_heat(color):
-    """#e53935 → H (hot), #999999 → N (neutral), a blue → C (cold)."""
+    """#e53935 -> H (hot), #999999 -> N (neutral), a blue -> C (cold)."""
     c = color.lstrip("#")
     if len(c) == 3:
         c = "".join(ch * 2 for ch in c)
@@ -92,139 +72,71 @@ def zone_heat(color):
     return "N"
 
 
-def scrape_player(driver, By, EC, WebDriverWait, player_url):
-    driver.get(player_url)
-    wait = WebDriverWait(driver, 10)
-    wait.until(EC.presence_of_element_located((By.TAG_NAME, "h1")))
-    close_adblock_notice(driver, By)
+# Chrome opens 2kratings once, then this reads each page's HTML from inside
+# that window. Nothing else on the page (ads, pictures, scripts) is loaded, so
+# a player takes well under a second and the site does far less work.
+READ_JS = r"""
+const urls = arguments[0], done = arguments[arguments.length - 1];
+const sq = s => (s || '').replace(/\s+/g, ' ').trim();
+const label = (el, drop) => { const c = el.cloneNode(true); c.querySelectorAll(drop).forEach(x => x.remove()); return sq(c.textContent); };
+async function read(url) {
+  try {
+    const r = await fetch(url, {credentials: 'same-origin'});
+    if (r.headers.get('cf-mitigated')) return {url, blocked: true};
+    if (!r.ok) return {url, status: r.status, error: 'The page answered ' + r.status};
+    const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const o = {url, attrs: {}, cats: {}, badges: {}, info: {}, zones: null};
+    o.links = [...new Set([...d.querySelectorAll('a.player-name')].map(a => new URL(a.getAttribute('href') || '', location.origin).href))];
+    o.name = sq((d.querySelector('h1') || {}).textContent);
+    const op = [...d.querySelectorAll('p')].find(p => sq(p.textContent) === 'OVERALL');
+    if (op) { const sp = [...d.querySelectorAll('span')].filter(x => x.compareDocumentPosition(op) & Node.DOCUMENT_POSITION_FOLLOWING); o.ovr = sq((sp[sp.length - 1] || {}).textContent); }
+    for (const p of d.querySelectorAll('p')) for (const k of ['Position', 'Archetype', 'Height']) {
+      const t = sq(p.textContent); if (!(k in o.info) && t.startsWith(k + ':')) o.info[k] = sq(t.slice(k.length + 1)); }
+    d.querySelectorAll('#nav-attributes-classic li.mb-1').forEach(li => { const b = li.querySelector('span.attribute-box'); if (!b) return;
+      const v = sq(b.textContent), n = label(li, 'span.attribute-box, .exponent').replace(/^[+-]\d+\s*/, ''); if (n && v) o.attrs[/^intangibles$/i.test(n) ? 'Intangibles' : n] = v; });
+    d.querySelectorAll('h4.card-title').forEach(h => { const b = h.querySelector('span.attribute-box'); if (!b) return;
+      const v = sq(b.textContent), n = label(h, 'span.attribute-box, .exponent').replace(/^[+-]\d+\s*/, '');
+      if (n.includes('Intangibles')) o.attrs.Intangibles = v; else if (n.includes('Potential')) o.pot = v;
+      else if (['Outside Scoring', 'Inside Scoring', 'Playmaking', 'Athleticism', 'Defense', 'Rebounding'].includes(n) && /^\d+$/.test(v)) o.cats[n] = +v; });
+    // one card per badge: the picture's alt text names it, its file is NN-badge-name-tier.png
+    d.querySelectorAll('#pills-all img[data-src]').forEach(i => { const n = sq(i.alt || i.title), t = (i.getAttribute('data-src') || '').split('/').pop().replace(/\.[^.]*$/, '').split('-').pop().toUpperCase(); if (n && t) o.badges[n] = t; });
+    // the court drawing's style names each zone in a comment above its fill: /* Close_Left */ .cls-2 { fill: #999999; }
+    const st = d.querySelector('#nav-hotzones svg style');
+    if (st) { o.zones = {}; const re = /\/\*\s*([A-Za-z_]+)\s*\*\/\s*\.cls-\d+\s*\{\s*fill:\s*(#[0-9a-fA-F]{3,6})/g; let m; while ((m = re.exec(st.textContent))) o.zones[m[1]] = m[2]; }
+    return o;
+  } catch (e) { return {url, error: String(e && e.message || e)}; }
+}
+Promise.all(urls.map(read)).then(done);
+"""
 
-    # --- force the classic attribute view ---
-    classic_button = wait.until(
-        EC.presence_of_element_located((By.ID, "nav-attributes-classic-tab"))
-    )
-    driver.execute_script("""
-    let ads = document.querySelectorAll("iframe[id*='google_ads']");
-    ads.forEach(ad => ad.remove());
-    """)
-    driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", classic_button)
-    time.sleep(0.5)
-    try:
-        classic_button.click()
-    except Exception:
-        driver.execute_script("arguments[0].click();", classic_button)
-    time.sleep(1)
-    wait.until(EC.presence_of_element_located(
-        (By.CSS_SELECTOR, "#nav-attributes-classic li.mb-1 span.attribute-box")))
-    close_adblock_notice(driver, By)  # it can appear a moment after the page loads
 
-    # Selenium's .text is "" for anything it doesn't count as visible at that
-    # moment, which on these pages happens now and then to whole sections, so
-    # fall back to the element's raw text (the same words when it is visible).
-    def txt(el):
-        return " ".join((el.text or el.get_attribute("textContent") or "").split())
+class Blocked(Exception):
+    """2kratings turned the scraper away; stop rather than push."""
 
-    stats = {"Player": txt(driver.find_element(By.TAG_NAME, "h1"))}
 
-    # --- overall ---
-    try:
-        stats["Overall"] = txt(driver.find_element(
-            By.XPATH, "//p[contains(text(),'OVERALL')]/preceding::span[1]"))
-    except Exception:
-        stats["Overall"] = ""
-    if not stats["Player"] or not stats["Overall"]:
+def player_row(o):
+    """One page's answer -> the row the app reads."""
+    if o.get("error"):
+        raise Exception(o["error"])
+    if not o.get("name") or not o.get("ovr"):
         raise Exception("Could not read the player's name or overall")
-
-    # --- position, archetype, height (the "2K Info" lines) ---
-    info = {}
-    for block in driver.find_elements(By.CSS_SELECTOR, "p"):
-        text = txt(block)
-        for key in ("Position", "Archetype", "Height"):
-            if key not in info and text.startswith(key + ":"):
-                info[key] = text.split(":", 1)[1].strip()
-        if len(info) == 3:
-            break
-    stats["Position"] = info.get("Position", "")
-    # Height reads like 7'1" (216cm); keep the feet and inches
-    stats["Height"] = re.sub(r"\s*\(.*\)\s*$", "", info.get("Height", ""))
-    stats["Archetype"] = info.get("Archetype", "")
-
-    # --- attributes ---
-    attrs = {}
-    for row in driver.find_elements(By.CSS_SELECTOR, "#nav-attributes-classic li.mb-1"):
-        try:
-            value = txt(row.find_element(By.CSS_SELECTOR, "span.attribute-box"))
-            name_part = txt(row).replace(value, "", 1).strip()
-            name_part = re.sub(r"^[\+\-]\d+\s*", "", name_part).strip()
-            if name_part.lower() == "intangibles":
-                name_part = "Intangibles"
-            if name_part and value:
-                attrs[name_part] = value
-        except Exception:
-            continue
-
-    required = ["Close Shot", "Mid-Range Shot", "Three-Point Shot", "Layup"]
-    missing = [a for a in required if a not in attrs]
+    missing = [a for a in REQUIRED if a not in o["attrs"]]
     if missing:
         raise Exception("Missing required attributes: %s" % missing)
-
-    # --- category ratings (Outside Scoring, Defense...), intangibles, potential ---
-    cats = {}
-    for card in driver.find_elements(By.CSS_SELECTOR, "h4.card-title"):
-        try:
-            value = txt(card.find_element(By.CSS_SELECTOR, "span.attribute-box"))
-            name = txt(card).replace(value, "", 1).strip()
-            if "Intangibles" in name:
-                attrs["Intangibles"] = value
-            elif "Potential" in name:
-                stats["Potential"] = value
-            elif name in CATEGORIES and value.isdigit():
-                cats[name] = int(value)
-        except Exception:
-            continue
-
-    # --- badges ---
-    # One card per badge in the "All Badges" pane: the image's alt text is the
-    # badge name and its file is NN-badge-name-tier.png, where tier is
-    # hof, gold, silver or bronze (2K27 layout, December 2026).
-    badges = {}
-    cards = driver.execute_script(
-        "return [...document.querySelectorAll('#pills-all img[data-src]')]"
-        ".map(i => [i.alt || i.title || '', i.getAttribute('data-src') || ''])") or []
-    for name, src in cards:
-        name = (name or "").strip()
-        tier = src.split("/")[-1].rsplit(".", 1)[0].split("-")[-1].upper()
-        if name and tier:
-            badges[name] = tier
-
-    # --- hot zones ---
-    # The court drawing's <style> names each zone in a comment above its fill,
-    # e.g. /* Close_Left */ .cls-2 { fill: #999999; }: red is hot, grey
-    # neutral, blue cold. Saved as one letter per zone (H, N or C) in HOT_ZONES order.
-    hz = ""
-    try:
-        fills = driver.execute_script(r"""
-            const s = document.querySelector('#nav-hotzones svg style');
-            if (!s) return null;
-            const out = {}, re = /\/\*\s*([A-Za-z_]+)\s*\*\/\s*\.cls-\d+\s*\{\s*fill:\s*(#[0-9a-fA-F]{3,6})/g;
-            let m; while ((m = re.exec(s.textContent))) out[m[1]] = m[2];
-            return out""") or {}
-        if all(z in fills for z in HOT_ZONES):
-            hz = "".join(zone_heat(fills[z]) for z in HOT_ZONES)
-    except Exception:
-        pass
-
+    z = o.get("zones") or {}
     return {
-        "name": stats["Player"],
-        "hz": hz,
-        "pos": stats["Position"],
-        "ovr": stats["Overall"],
-        "pot": stats.get("Potential", ""),
-        "arch": stats["Archetype"],
-        "ht": stats["Height"],
-        "cats": cats,
-        "attrs": attrs,
-        "badges": badges,
-        "url": player_url,
+        "name": o["name"],
+        "hz": "".join(zone_heat(z[k]) for k in HOT_ZONES) if all(k in z for k in HOT_ZONES) else "",
+        "pos": o["info"].get("Position", ""),
+        "ovr": o["ovr"],
+        "pot": o.get("pot", ""),
+        "arch": o["info"].get("Archetype", ""),
+        # Height reads like 7'1" (216cm); keep the feet and inches
+        "ht": re.sub(r"\s*\(.*\)\s*$", "", o["info"].get("Height", "")),
+        "cats": o["cats"],
+        "attrs": o["attrs"],
+        "badges": o["badges"],
+        "url": o["url"],
     }
 
 
@@ -245,17 +157,17 @@ AD_HOSTS = [
 
 
 def start_chrome(webdriver):
-    """Chrome for the scraper: no ad networks, and give up on a page after 30
-    seconds. (Pages must still load fully: parts of a player page stay hidden
-    until then, and Selenium reads hidden text as blank.)"""
+    """Chrome for the scraper: no ad networks, and give up on a page after 40
+    seconds."""
     driver = webdriver.Chrome()
     try:
         driver.execute_cdp_cmd("Network.enable", {})
         driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["*%s*" % h for h in AD_HOSTS]})
     except Exception as e:
         emit("log", msg="Could not switch off ads in Chrome (%s); carrying on" % (str(e)[:80] or type(e).__name__))
-    driver.set_page_load_timeout(30)
-    driver.maximize_window()
+    driver.set_page_load_timeout(40)
+    driver.set_script_timeout(90)
+    driver.set_window_size(1600, 1000)
     return driver
 
 
@@ -296,9 +208,6 @@ def close_chrome(driver):
 def ratings(args):
     try:
         from selenium import webdriver
-        from selenium.webdriver.common.by import By
-        from selenium.webdriver.support.ui import WebDriverWait
-        from selenium.webdriver.support import expected_conditions as EC
     except ImportError:
         emit("error", msg="Selenium is not installed. Run: py -m pip install selenium")
         return 2
@@ -306,83 +215,88 @@ def ratings(args):
     picked = [x.strip() for x in (getattr(args, "players", "") or "").split(",") if x.strip()]
     teams = [] if picked else ([t.strip() for t in (args.teams or "").split(",") if t.strip()] or ALL_TEAMS)
     base_url = "https://www.2kratings.com"
-    out = {"source": "2kratings", "at": datetime.now().isoformat(timespec="seconds"),
+    out = {"source": "2kratings", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "teams": teams, "players": [], "failed": []}
+    driver = None
 
-    emit("log", msg="Starting Chrome")
-    driver = start_chrome(webdriver)
-
-    def recover():
-        """If Chrome died (closed, crashed or stuck on an ad), start a new one."""
+    def open_site():
         nonlocal driver
-        if chrome_alive(driver):
-            return
-        emit("log", msg="Chrome stopped responding; restarting it")
-        close_chrome(driver)
+        if driver is not None:
+            close_chrome(driver)
         driver = start_chrome(webdriver)
+        driver.get("%s/teams/%s" % (base_url, teams[0] if teams else "utah-jazz"))
+        if "just a moment" in (driver.title or "").lower():
+            raise Blocked()
+
+    def read(urls):
+        """Two pages at a time with a short rest between; one more try for a page that failed."""
+        got = {}
+        for attempt in (1, 2):
+            todo = [u for u in urls if u not in got or (got[u].get("error") and got[u].get("status") != 404)]
+            for i in range(0, len(todo), 2):
+                pair = todo[i:i + 2]
+                try:
+                    ans = driver.execute_async_script(READ_JS, pair) or []
+                except Exception as e:
+                    if not chrome_alive(driver):
+                        emit("log", msg="Chrome stopped responding; restarting it")
+                        open_site()
+                    ans = [{"url": u, "error": (str(e).splitlines() or [type(e).__name__])[0][:200]} for u in pair]
+                for o in ans:
+                    if o.get("blocked"):
+                        raise Blocked()
+                    got[o["url"]] = o
+                    if attempt == 2 or not o.get("error"):
+                        yield o
+                    elif o.get("status") == 404:
+                        yield o
+                if any(o.get("status") == 429 for o in ans):
+                    emit("log", msg="2kratings asked for a slower pace; waiting 30 seconds")
+                    time.sleep(30)
+                time.sleep(0.3)
+
+    def players(urls, extra):
+        """Read these player pages into the results."""
+        for k, o in enumerate(read(urls)):
+            tag = extra(o["url"])
+            try:
+                row = player_row(o)
+            except Exception as e:
+                err = str(e)[:200]
+                out["failed"].append(dict({"url": o["url"], "error": err}, **tag))
+                emit("fail", url=o["url"], msg=err)
+                continue
+            row.update(tag)
+            out["players"].append(row)
+            emit("player", name=row["name"], ovr=row["ovr"], j=k + 1, m=len(urls))
 
     try:
+        emit("log", msg="Starting Chrome")
+        open_site()
         for ti, team in enumerate(teams):
             emit("team", i=ti + 1, n=len(teams), team=team)
-            urls = []
-            for attempt in (1, 2):
-                try:
-                    driver.get("%s/teams/%s" % (base_url, team))
-                    WebDriverWait(driver, 10).until(
-                        EC.presence_of_element_located((By.CSS_SELECTOR, "a.player-name")))
-                    for p in driver.find_elements(By.CSS_SELECTOR, "a.player-name"):
-                        u = p.get_attribute("href")
-                        if u and u not in urls:
-                            urls.append(u)
-                    break
-                except Exception as e:
-                    recover()
-                    if attempt == 2:
-                        err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                        out["failed"].append({"url": "%s/teams/%s" % (base_url, team), "team": team, "error": err})
-                        emit("fail", url="%s/teams/%s" % (base_url, team), msg=err)
-            emit("log", msg="%s: %d players" % (team, len(urls)))
-            for pi, url in enumerate(urls):
-                row = None
-                for attempt in (1, 2):
-                    try:
-                        row = scrape_player(driver, By, EC, WebDriverWait, url)
-                        break
-                    except Exception as e:
-                        err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                        recover()
-                        if attempt == 2:
-                            out["failed"].append({"url": url, "team": team, "error": err})
-                            emit("fail", url=url, msg=err)
-                if row:
-                    row["team"] = team
-                    out["players"].append(row)
-                    emit("player", name=row["name"], ovr=row["ovr"], j=pi + 1, m=len(urls))
-            save(args.out, out)  # save after each team, like the original script
+            url = "%s/teams/%s" % (base_url, team)
+            page = list(read([url]))[-1]
+            links = page.get("links") or []
+            if not links:
+                err = page.get("error") or "No players on the team page"
+                out["failed"].append({"url": url, "team": team, "error": err})
+                emit("fail", url=url, msg=err)
+            emit("log", msg="%s: %d players" % (team, len(links)))
+            players(links, lambda u: {"team": team})
+            save(args.out, out)
         # just the player pages asked for (the Ratings Update Helper: tonight's two rosters)
-        for pi, slug in enumerate(picked):
-            url = "%s/%s" % (base_url, slug)
-            row = None
-            for attempt in (1, 2):
-                try:
-                    row = scrape_player(driver, By, EC, WebDriverWait, url)
-                    break
-                except Exception as e:
-                    err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                    recover()
-                    if attempt == 2:
-                        out["failed"].append({"url": url, "slug": slug, "error": err})
-                        emit("fail", url=url, msg=err)
-            if row:
-                row["slug"] = slug
-                out["players"].append(row)
-                emit("player", name=row["name"], ovr=row["ovr"], j=pi + 1, m=len(picked))
-            if pi % 5 == 4:
-                save(args.out, out)
+        if picked:
+            players(["%s/%s" % (base_url, x) for x in picked], lambda u: {"slug": u.rsplit("/", 1)[-1]})
+    except Blocked:
+        save(args.out, out)
+        emit("error", msg="2kratings asked for a bot check, so the pull stopped. Try again later, or paste a team page instead.")
+        return 3
     finally:
-        close_chrome(driver)
+        if driver is not None:
+            close_chrome(driver)
     save(args.out, out)
-    emit("done", count=len(out["players"]), failed=len(out["failed"]), out=args.out, notices=NOTICE["closed"])
+    emit("done", count=len(out["players"]), failed=len(out["failed"]), out=args.out)
     return 0
 
 
@@ -393,7 +307,7 @@ def ratings(args):
 # model" ("Jordan Tatum 5"), which is all the app keeps. Colorway -> model
 # answers are cached in colendri-models.json beside this script.
 COLENDRI = "https://www.colendri.com"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+UA = "shoe-log-helper/1.0"  # Colendri refuses Python's default name but accepts a plain one
 
 
 def web_get(path, tries=2):

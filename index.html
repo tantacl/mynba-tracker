@@ -341,8 +341,8 @@ a.nmk{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in
 <div id="jobBar" class="jobbar" hidden></div>
 <script type="text/plain" id="pyTools">"""MyNBA Tracker helper.
 
-The MyNBA Tracker desktop app writes this file and runs it for you. You can
-also run it yourself from a Command Prompt:
+The app's Update Ratings button runs this on GitHub's computers (see pull.py).
+You can also run it yourself from PowerShell or a Command Prompt:
 
     py mynba_tools.py ratings --out ratings.json            (all 30 teams)
     py mynba_tools.py ratings --out ratings.json --teams utah-jazz,boston-celtics
@@ -350,12 +350,13 @@ also run it yourself from a Command Prompt:
     py mynba_tools.py stats --season 2027 --out stats.json  (2026-27 season)
     py mynba_tools.py shoes --out shoes.json --players "LaMelo Ball|Jayson Tatum"
 
-Then use "Import A File" in the app to bring the .json file in.
+Then use the app's import buttons to bring the .json file in.
 
-ratings: your 2kratings scraper (Selenium + Chrome), unchanged in what it
-         reads: overall, position, classic attributes, intangibles,
-         potential and badges for every player on each team page.
-stats:   games, minutes, FGA and 3PA totals from Basketball Reference via
+ratings: 2kratings through Chrome (Selenium): overall, position, archetype,
+         height, category ratings, classic attributes, intangibles,
+         potential, badges and hot zones for every player on each team page.
+stats:   the app gets these from ESPN by itself; this is a spare. Games,
+         minutes, FGA and 3PA totals from Basketball Reference via
          basketball_reference_web_scraper, turned into FGA/36 and 3PA/36.
 shoes:   the shoe model (brand and model, no colorway) each player wore in
          his last 10 games, from the game logs on colendri.com.
@@ -365,7 +366,7 @@ import json
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 def emit(kind, **kw):
@@ -393,35 +394,14 @@ ALL_TEAMS = [
 
 
 # ---------------------------------------------------------------- ratings
-NOTICE = {"closed": 0}
-
-
-def close_adblock_notice(driver, By):
-    """2kratings shows "Looks like your ad blocker is on" because the scraper's
-    Chrome skips ads; take the notice's own "Continue without supporting us"."""
-    for el in driver.find_elements(By.XPATH, "//*[normalize-space(text())='Continue without supporting us']"):
-        try:
-            try:
-                el.click()
-            except Exception:
-                driver.execute_script("arguments[0].click();", el)
-            NOTICE["closed"] += 1
-            if NOTICE["closed"] == 1:
-                emit("log", msg="Closed 2kratings' ad-blocker notice (Continue without supporting us)")
-            return True
-        except Exception:
-            continue
-    return False
-
-
-CATEGORIES = ("Outside Scoring", "Inside Scoring", "Playmaking", "Athleticism", "Defense", "Rebounding")
 HOT_ZONES = ("Under_the_Basket", "Close_Left", "Close_Middle", "Close_Right",
              "Mid_Left", "Mid_Elbow_Left", "Mid_Middle", "Mid_Elbow_Right", "Mid_Right",
              "Three_Left", "Three_Elbow_Left", "Three_Middle", "Three_Elbow_Right", "Three_Right")
+REQUIRED = ("Close Shot", "Mid-Range Shot", "Three-Point Shot", "Layup")
 
 
 def zone_heat(color):
-    """#e53935 → H (hot), #999999 → N (neutral), a blue → C (cold)."""
+    """#e53935 -> H (hot), #999999 -> N (neutral), a blue -> C (cold)."""
     c = color.lstrip("#")
     if len(c) == 3:
         c = "".join(ch * 2 for ch in c)
@@ -433,139 +413,71 @@ def zone_heat(color):
     return "N"
 
 
-def scrape_player(driver, By, EC, WebDriverWait, player_url):
-    driver.get(player_url)
-    wait = WebDriverWait(driver, 10)
-    wait.until(EC.presence_of_element_located((By.TAG_NAME, "h1")))
-    close_adblock_notice(driver, By)
+# Chrome opens 2kratings once, then this reads each page's HTML from inside
+# that window. Nothing else on the page (ads, pictures, scripts) is loaded, so
+# a player takes well under a second and the site does far less work.
+READ_JS = r"""
+const urls = arguments[0], done = arguments[arguments.length - 1];
+const sq = s => (s || '').replace(/\s+/g, ' ').trim();
+const label = (el, drop) => { const c = el.cloneNode(true); c.querySelectorAll(drop).forEach(x => x.remove()); return sq(c.textContent); };
+async function read(url) {
+  try {
+    const r = await fetch(url, {credentials: 'same-origin'});
+    if (r.headers.get('cf-mitigated')) return {url, blocked: true};
+    if (!r.ok) return {url, status: r.status, error: 'The page answered ' + r.status};
+    const d = new DOMParser().parseFromString(await r.text(), 'text/html');
+    const o = {url, attrs: {}, cats: {}, badges: {}, info: {}, zones: null};
+    o.links = [...new Set([...d.querySelectorAll('a.player-name')].map(a => new URL(a.getAttribute('href') || '', location.origin).href))];
+    o.name = sq((d.querySelector('h1') || {}).textContent);
+    const op = [...d.querySelectorAll('p')].find(p => sq(p.textContent) === 'OVERALL');
+    if (op) { const sp = [...d.querySelectorAll('span')].filter(x => x.compareDocumentPosition(op) & Node.DOCUMENT_POSITION_FOLLOWING); o.ovr = sq((sp[sp.length - 1] || {}).textContent); }
+    for (const p of d.querySelectorAll('p')) for (const k of ['Position', 'Archetype', 'Height']) {
+      const t = sq(p.textContent); if (!(k in o.info) && t.startsWith(k + ':')) o.info[k] = sq(t.slice(k.length + 1)); }
+    d.querySelectorAll('#nav-attributes-classic li.mb-1').forEach(li => { const b = li.querySelector('span.attribute-box'); if (!b) return;
+      const v = sq(b.textContent), n = label(li, 'span.attribute-box, .exponent').replace(/^[+-]\d+\s*/, ''); if (n && v) o.attrs[/^intangibles$/i.test(n) ? 'Intangibles' : n] = v; });
+    d.querySelectorAll('h4.card-title').forEach(h => { const b = h.querySelector('span.attribute-box'); if (!b) return;
+      const v = sq(b.textContent), n = label(h, 'span.attribute-box, .exponent').replace(/^[+-]\d+\s*/, '');
+      if (n.includes('Intangibles')) o.attrs.Intangibles = v; else if (n.includes('Potential')) o.pot = v;
+      else if (['Outside Scoring', 'Inside Scoring', 'Playmaking', 'Athleticism', 'Defense', 'Rebounding'].includes(n) && /^\d+$/.test(v)) o.cats[n] = +v; });
+    // one card per badge: the picture's alt text names it, its file is NN-badge-name-tier.png
+    d.querySelectorAll('#pills-all img[data-src]').forEach(i => { const n = sq(i.alt || i.title), t = (i.getAttribute('data-src') || '').split('/').pop().replace(/\.[^.]*$/, '').split('-').pop().toUpperCase(); if (n && t) o.badges[n] = t; });
+    // the court drawing's style names each zone in a comment above its fill: /* Close_Left */ .cls-2 { fill: #999999; }
+    const st = d.querySelector('#nav-hotzones svg style');
+    if (st) { o.zones = {}; const re = /\/\*\s*([A-Za-z_]+)\s*\*\/\s*\.cls-\d+\s*\{\s*fill:\s*(#[0-9a-fA-F]{3,6})/g; let m; while ((m = re.exec(st.textContent))) o.zones[m[1]] = m[2]; }
+    return o;
+  } catch (e) { return {url, error: String(e && e.message || e)}; }
+}
+Promise.all(urls.map(read)).then(done);
+"""
 
-    # --- force the classic attribute view ---
-    classic_button = wait.until(
-        EC.presence_of_element_located((By.ID, "nav-attributes-classic-tab"))
-    )
-    driver.execute_script("""
-    let ads = document.querySelectorAll("iframe[id*='google_ads']");
-    ads.forEach(ad => ad.remove());
-    """)
-    driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", classic_button)
-    time.sleep(0.5)
-    try:
-        classic_button.click()
-    except Exception:
-        driver.execute_script("arguments[0].click();", classic_button)
-    time.sleep(1)
-    wait.until(EC.presence_of_element_located(
-        (By.CSS_SELECTOR, "#nav-attributes-classic li.mb-1 span.attribute-box")))
-    close_adblock_notice(driver, By)  # it can appear a moment after the page loads
 
-    # Selenium's .text is "" for anything it doesn't count as visible at that
-    # moment, which on these pages happens now and then to whole sections, so
-    # fall back to the element's raw text (the same words when it is visible).
-    def txt(el):
-        return " ".join((el.text or el.get_attribute("textContent") or "").split())
+class Blocked(Exception):
+    """2kratings turned the scraper away; stop rather than push."""
 
-    stats = {"Player": txt(driver.find_element(By.TAG_NAME, "h1"))}
 
-    # --- overall ---
-    try:
-        stats["Overall"] = txt(driver.find_element(
-            By.XPATH, "//p[contains(text(),'OVERALL')]/preceding::span[1]"))
-    except Exception:
-        stats["Overall"] = ""
-    if not stats["Player"] or not stats["Overall"]:
+def player_row(o):
+    """One page's answer -> the row the app reads."""
+    if o.get("error"):
+        raise Exception(o["error"])
+    if not o.get("name") or not o.get("ovr"):
         raise Exception("Could not read the player's name or overall")
-
-    # --- position, archetype, height (the "2K Info" lines) ---
-    info = {}
-    for block in driver.find_elements(By.CSS_SELECTOR, "p"):
-        text = txt(block)
-        for key in ("Position", "Archetype", "Height"):
-            if key not in info and text.startswith(key + ":"):
-                info[key] = text.split(":", 1)[1].strip()
-        if len(info) == 3:
-            break
-    stats["Position"] = info.get("Position", "")
-    # Height reads like 7'1" (216cm); keep the feet and inches
-    stats["Height"] = re.sub(r"\s*\(.*\)\s*$", "", info.get("Height", ""))
-    stats["Archetype"] = info.get("Archetype", "")
-
-    # --- attributes ---
-    attrs = {}
-    for row in driver.find_elements(By.CSS_SELECTOR, "#nav-attributes-classic li.mb-1"):
-        try:
-            value = txt(row.find_element(By.CSS_SELECTOR, "span.attribute-box"))
-            name_part = txt(row).replace(value, "", 1).strip()
-            name_part = re.sub(r"^[\+\-]\d+\s*", "", name_part).strip()
-            if name_part.lower() == "intangibles":
-                name_part = "Intangibles"
-            if name_part and value:
-                attrs[name_part] = value
-        except Exception:
-            continue
-
-    required = ["Close Shot", "Mid-Range Shot", "Three-Point Shot", "Layup"]
-    missing = [a for a in required if a not in attrs]
+    missing = [a for a in REQUIRED if a not in o["attrs"]]
     if missing:
         raise Exception("Missing required attributes: %s" % missing)
-
-    # --- category ratings (Outside Scoring, Defense...), intangibles, potential ---
-    cats = {}
-    for card in driver.find_elements(By.CSS_SELECTOR, "h4.card-title"):
-        try:
-            value = txt(card.find_element(By.CSS_SELECTOR, "span.attribute-box"))
-            name = txt(card).replace(value, "", 1).strip()
-            if "Intangibles" in name:
-                attrs["Intangibles"] = value
-            elif "Potential" in name:
-                stats["Potential"] = value
-            elif name in CATEGORIES and value.isdigit():
-                cats[name] = int(value)
-        except Exception:
-            continue
-
-    # --- badges ---
-    # One card per badge in the "All Badges" pane: the image's alt text is the
-    # badge name and its file is NN-badge-name-tier.png, where tier is
-    # hof, gold, silver or bronze (2K27 layout, December 2026).
-    badges = {}
-    cards = driver.execute_script(
-        "return [...document.querySelectorAll('#pills-all img[data-src]')]"
-        ".map(i => [i.alt || i.title || '', i.getAttribute('data-src') || ''])") or []
-    for name, src in cards:
-        name = (name or "").strip()
-        tier = src.split("/")[-1].rsplit(".", 1)[0].split("-")[-1].upper()
-        if name and tier:
-            badges[name] = tier
-
-    # --- hot zones ---
-    # The court drawing's <style> names each zone in a comment above its fill,
-    # e.g. /* Close_Left */ .cls-2 { fill: #999999; }: red is hot, grey
-    # neutral, blue cold. Saved as one letter per zone (H, N or C) in HOT_ZONES order.
-    hz = ""
-    try:
-        fills = driver.execute_script(r"""
-            const s = document.querySelector('#nav-hotzones svg style');
-            if (!s) return null;
-            const out = {}, re = /\/\*\s*([A-Za-z_]+)\s*\*\/\s*\.cls-\d+\s*\{\s*fill:\s*(#[0-9a-fA-F]{3,6})/g;
-            let m; while ((m = re.exec(s.textContent))) out[m[1]] = m[2];
-            return out""") or {}
-        if all(z in fills for z in HOT_ZONES):
-            hz = "".join(zone_heat(fills[z]) for z in HOT_ZONES)
-    except Exception:
-        pass
-
+    z = o.get("zones") or {}
     return {
-        "name": stats["Player"],
-        "hz": hz,
-        "pos": stats["Position"],
-        "ovr": stats["Overall"],
-        "pot": stats.get("Potential", ""),
-        "arch": stats["Archetype"],
-        "ht": stats["Height"],
-        "cats": cats,
-        "attrs": attrs,
-        "badges": badges,
-        "url": player_url,
+        "name": o["name"],
+        "hz": "".join(zone_heat(z[k]) for k in HOT_ZONES) if all(k in z for k in HOT_ZONES) else "",
+        "pos": o["info"].get("Position", ""),
+        "ovr": o["ovr"],
+        "pot": o.get("pot", ""),
+        "arch": o["info"].get("Archetype", ""),
+        # Height reads like 7'1" (216cm); keep the feet and inches
+        "ht": re.sub(r"\s*\(.*\)\s*$", "", o["info"].get("Height", "")),
+        "cats": o["cats"],
+        "attrs": o["attrs"],
+        "badges": o["badges"],
+        "url": o["url"],
     }
 
 
@@ -586,17 +498,17 @@ AD_HOSTS = [
 
 
 def start_chrome(webdriver):
-    """Chrome for the scraper: no ad networks, and give up on a page after 30
-    seconds. (Pages must still load fully: parts of a player page stay hidden
-    until then, and Selenium reads hidden text as blank.)"""
+    """Chrome for the scraper: no ad networks, and give up on a page after 40
+    seconds."""
     driver = webdriver.Chrome()
     try:
         driver.execute_cdp_cmd("Network.enable", {})
         driver.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["*%s*" % h for h in AD_HOSTS]})
     except Exception as e:
         emit("log", msg="Could not switch off ads in Chrome (%s); carrying on" % (str(e)[:80] or type(e).__name__))
-    driver.set_page_load_timeout(30)
-    driver.maximize_window()
+    driver.set_page_load_timeout(40)
+    driver.set_script_timeout(90)
+    driver.set_window_size(1600, 1000)
     return driver
 
 
@@ -637,9 +549,6 @@ def close_chrome(driver):
 def ratings(args):
     try:
         from selenium import webdriver
-        from selenium.webdriver.common.by import By
-        from selenium.webdriver.support.ui import WebDriverWait
-        from selenium.webdriver.support import expected_conditions as EC
     except ImportError:
         emit("error", msg="Selenium is not installed. Run: py -m pip install selenium")
         return 2
@@ -647,83 +556,88 @@ def ratings(args):
     picked = [x.strip() for x in (getattr(args, "players", "") or "").split(",") if x.strip()]
     teams = [] if picked else ([t.strip() for t in (args.teams or "").split(",") if t.strip()] or ALL_TEAMS)
     base_url = "https://www.2kratings.com"
-    out = {"source": "2kratings", "at": datetime.now().isoformat(timespec="seconds"),
+    out = {"source": "2kratings", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "teams": teams, "players": [], "failed": []}
+    driver = None
 
-    emit("log", msg="Starting Chrome")
-    driver = start_chrome(webdriver)
-
-    def recover():
-        """If Chrome died (closed, crashed or stuck on an ad), start a new one."""
+    def open_site():
         nonlocal driver
-        if chrome_alive(driver):
-            return
-        emit("log", msg="Chrome stopped responding; restarting it")
-        close_chrome(driver)
+        if driver is not None:
+            close_chrome(driver)
         driver = start_chrome(webdriver)
+        driver.get("%s/teams/%s" % (base_url, teams[0] if teams else "utah-jazz"))
+        if "just a moment" in (driver.title or "").lower():
+            raise Blocked()
+
+    def read(urls):
+        """Two pages at a time with a short rest between; one more try for a page that failed."""
+        got = {}
+        for attempt in (1, 2):
+            todo = [u for u in urls if u not in got or (got[u].get("error") and got[u].get("status") != 404)]
+            for i in range(0, len(todo), 2):
+                pair = todo[i:i + 2]
+                try:
+                    ans = driver.execute_async_script(READ_JS, pair) or []
+                except Exception as e:
+                    if not chrome_alive(driver):
+                        emit("log", msg="Chrome stopped responding; restarting it")
+                        open_site()
+                    ans = [{"url": u, "error": (str(e).splitlines() or [type(e).__name__])[0][:200]} for u in pair]
+                for o in ans:
+                    if o.get("blocked"):
+                        raise Blocked()
+                    got[o["url"]] = o
+                    if attempt == 2 or not o.get("error"):
+                        yield o
+                    elif o.get("status") == 404:
+                        yield o
+                if any(o.get("status") == 429 for o in ans):
+                    emit("log", msg="2kratings asked for a slower pace; waiting 30 seconds")
+                    time.sleep(30)
+                time.sleep(0.3)
+
+    def players(urls, extra):
+        """Read these player pages into the results."""
+        for k, o in enumerate(read(urls)):
+            tag = extra(o["url"])
+            try:
+                row = player_row(o)
+            except Exception as e:
+                err = str(e)[:200]
+                out["failed"].append(dict({"url": o["url"], "error": err}, **tag))
+                emit("fail", url=o["url"], msg=err)
+                continue
+            row.update(tag)
+            out["players"].append(row)
+            emit("player", name=row["name"], ovr=row["ovr"], j=k + 1, m=len(urls))
 
     try:
+        emit("log", msg="Starting Chrome")
+        open_site()
         for ti, team in enumerate(teams):
             emit("team", i=ti + 1, n=len(teams), team=team)
-            urls = []
-            for attempt in (1, 2):
-                try:
-                    driver.get("%s/teams/%s" % (base_url, team))
-                    WebDriverWait(driver, 10).until(
-                        EC.presence_of_element_located((By.CSS_SELECTOR, "a.player-name")))
-                    for p in driver.find_elements(By.CSS_SELECTOR, "a.player-name"):
-                        u = p.get_attribute("href")
-                        if u and u not in urls:
-                            urls.append(u)
-                    break
-                except Exception as e:
-                    recover()
-                    if attempt == 2:
-                        err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                        out["failed"].append({"url": "%s/teams/%s" % (base_url, team), "team": team, "error": err})
-                        emit("fail", url="%s/teams/%s" % (base_url, team), msg=err)
-            emit("log", msg="%s: %d players" % (team, len(urls)))
-            for pi, url in enumerate(urls):
-                row = None
-                for attempt in (1, 2):
-                    try:
-                        row = scrape_player(driver, By, EC, WebDriverWait, url)
-                        break
-                    except Exception as e:
-                        err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                        recover()
-                        if attempt == 2:
-                            out["failed"].append({"url": url, "team": team, "error": err})
-                            emit("fail", url=url, msg=err)
-                if row:
-                    row["team"] = team
-                    out["players"].append(row)
-                    emit("player", name=row["name"], ovr=row["ovr"], j=pi + 1, m=len(urls))
-            save(args.out, out)  # save after each team, like the original script
+            url = "%s/teams/%s" % (base_url, team)
+            page = list(read([url]))[-1]
+            links = page.get("links") or []
+            if not links:
+                err = page.get("error") or "No players on the team page"
+                out["failed"].append({"url": url, "team": team, "error": err})
+                emit("fail", url=url, msg=err)
+            emit("log", msg="%s: %d players" % (team, len(links)))
+            players(links, lambda u: {"team": team})
+            save(args.out, out)
         # just the player pages asked for (the Ratings Update Helper: tonight's two rosters)
-        for pi, slug in enumerate(picked):
-            url = "%s/%s" % (base_url, slug)
-            row = None
-            for attempt in (1, 2):
-                try:
-                    row = scrape_player(driver, By, EC, WebDriverWait, url)
-                    break
-                except Exception as e:
-                    err = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
-                    recover()
-                    if attempt == 2:
-                        out["failed"].append({"url": url, "slug": slug, "error": err})
-                        emit("fail", url=url, msg=err)
-            if row:
-                row["slug"] = slug
-                out["players"].append(row)
-                emit("player", name=row["name"], ovr=row["ovr"], j=pi + 1, m=len(picked))
-            if pi % 5 == 4:
-                save(args.out, out)
+        if picked:
+            players(["%s/%s" % (base_url, x) for x in picked], lambda u: {"slug": u.rsplit("/", 1)[-1]})
+    except Blocked:
+        save(args.out, out)
+        emit("error", msg="2kratings asked for a bot check, so the pull stopped. Try again later, or paste a team page instead.")
+        return 3
     finally:
-        close_chrome(driver)
+        if driver is not None:
+            close_chrome(driver)
     save(args.out, out)
-    emit("done", count=len(out["players"]), failed=len(out["failed"]), out=args.out, notices=NOTICE["closed"])
+    emit("done", count=len(out["players"]), failed=len(out["failed"]), out=args.out)
     return 0
 
 
@@ -734,7 +648,7 @@ def ratings(args):
 # model" ("Jordan Tatum 5"), which is all the app keeps. Colorway -> model
 # answers are cached in colendri-models.json beside this script.
 COLENDRI = "https://www.colendri.com"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+UA = "shoe-log-helper/1.0"  # Colendri refuses Python's default name but accepts a plain one
 
 
 def web_get(path, tries=2):
@@ -1030,6 +944,10 @@ async function listing(){const r=await gh('/contents/'+DIR);
   if(r.status===404){const q=await gh('');if(!q.ok)throw ghErr(q,'opening the repo');return {}}   // repo reachable, no data yet
   if(!r.ok)throw ghErr(r,'listing your data');const out={};
   for(const f of await r.json()){const m=/^(.+)\.json$/.exec(f.name);if(m&&f.type==='file')out[m[1]]=f.sha}return out}
+/* one-click pulls: the data repo's "Pull ratings" workflow runs the scraper when asked, and leaves its progress and results on
+   that repo's pulls branch. Both need only the token's Contents permission. */
+async function askPull(req){const r=await gh('/dispatches',{method:'POST',body:JSON.stringify({event_type:'mynba-pull',client_payload:req})});if(!r.ok)throw ghErr(r,'starting the pull')}
+async function pullFile(name){const r=await gh(`/contents/${name}?ref=pulls`,{},1);if(r.status===404)return null;if(!r.ok)throw ghErr(r,'reading the pull');return r.json()}
 async function blob(sha){const r=await gh('/git/blobs/'+sha,{},1);if(!r.ok)throw ghErr(r,'reading your data');const t=await r.text();return t.trim()?JSON.parse(t):{}}
 /* bring the cache up to date with GitHub; returns the collections whose contents changed */
 async function pull(){const L=await listing(),changed=[];
@@ -1122,7 +1040,7 @@ async function connect(){if(cfg&&cfg.local)return null;
       if(typeof document!=='undefined'){const go=await new Promise(r=>{const n=document.getElementById('main');if(n)n.innerHTML=`<div style="padding:24px"><h2>Can’t reach GitHub</h2><p style="margin:8px 0 14px">${e.message}</p><button id="ghRetry">Try Again</button></div>`;const b=document.getElementById('ghRetry');if(b)b.onclick=()=>r(1)});if(go)continue}
       throw e}}}
 
-const G={connect,flush,poll,setup:()=>openSetup('',false),get active(){return !!(cfg&&cfg.token&&ready)},get repo(){return cfg&&cfg.repo},get pending(){return Object.keys(outbox).length},_cache:cache,_fmt:fmt,_setCfg:c=>{cfg=c}};
+const G={connect,flush,poll,askPull,pullFile,setup:()=>openSetup('',false),get active(){return !!(cfg&&cfg.token&&ready)},get repo(){return cfg&&cfg.repo},get pending(){return Object.keys(outbox).length},_cache:cache,_fmt:fmt,_setCfg:c=>{cfg=c}};
 if(typeof window!=='undefined')window.GHStore=G;if(typeof module!=='undefined')module.exports=G;
 })();
 </script>
@@ -1140,7 +1058,7 @@ function txDateKey(x){const m=/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(Strin
   if(y==null){const sy=+String(x.season||'').slice(0,4);if(!sy)return null;y=+m[1]>=7?sy:sy+1}return y*10000+ +m[1]*100+ +m[2]}
 const byDateDesc=(a,b)=>{const x=txDateKey(a),y=txDateKey(b);return x!=null&&y!=null&&x!==y?y-x:(b.ts||0)-(a.ts||0)};
 /* shown at the bottom of Setup; raise it with each release */
-const APP_VERSION='v1.01'; // format vX.YZ; only change when the user asks
+const APP_VERSION='v1.10'; // format vX.YZ; only change when the user asks
 const NEWS=['Transaction','Milestone','Injury','Award','Record','Hall of Fame','Trade request','Retirement','Other'];
 const DIRS=['Contend','Buy','Market','Sell','Rebuild','Tanking / Rebuild','Tanking / Sell','Sell/Rebuild','Tryout'];
 const AWARDS=[['mvp','MVP'],['fmvp','Finals MVP'],['dpoy','Defensive Player'],['roy','Rookie of the Year'],['smoy','Sixth Man'],['mip','Most Improved'],['coy','Coach of the Year']];
@@ -1179,7 +1097,7 @@ function findTeam(s){const n=norm(s);if(!n)return '';if(/^(fa|free agents?|unsig
 /* ---------- state + storage (artifact db, or this browser as a fallback) ---------- */
 const S={};COLS.forEach(c=>S[c]={});
 const V={tab:'hq',season:'',team:'',rq:'',bk:'live',sheet:'',sheetN:200,pview:'Overview',psort:{k:'ovr',d:-1},pteam:'ALL',ppos:'',uteam:'',pkTeam:'',edit:false};
-let mode='connecting',db=null,ready=false,dlP=null,smP=null,dkP=null;
+let mode='connecting',db=null,ready=false,dlP=null,smP=null;
 const LSK='mynba-tracker:';
 const lsGet=c=>{try{return JSON.parse(localStorage.getItem(LSK+c)||'{}')}catch(e){return {}}};
 const lsSet=c=>{try{localStorage.setItem(LSK+c,JSON.stringify(S[c]))}catch(e){toast('This browser is out of room to save')}};
@@ -1227,14 +1145,14 @@ function toastTeam(){const m=$('#modal');if(m&&!m.hidden&&$('#mBody').dataset.te
 function themeSheet(code){const mb=$('#mBody'),th=code&&code!=='FA'?tTheme(code):'';mb.classList.toggle('tsheet',!!th);mb.style.cssText=th;if(th)mb.dataset.team=code;else delete mb.dataset.team}
 let tt=0;function toast(t,code){const e=$('#toast');const tc=code===undefined?toastTeam():code,th=tc?tTheme(tc):'';e.classList.toggle('tt',!!th);e.style.cssText=th;e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3400)}
 async function connect(){const c=window.claude;
-  if(c&&typeof c.use==='function'){dlP=c.use('downloads').catch(()=>null);smP=c.use('sample').catch(()=>null);dkP=c.use('desktop').catch(()=>null);dkInit();let d=null;try{d=await c.use('db')}catch(e){}if(d){db=d;mode='cloud';subscribe();return}}
+  if(c&&typeof c.use==='function'){dlP=c.use('downloads').catch(()=>null);smP=c.use('sample').catch(()=>null);let d=null;try{d=await c.use('db')}catch(e){}if(d){db=d;mode='cloud';subscribe();return}}
   /* outside Claude (GitHub Pages): the league is kept in a private GitHub repo; see ghstore.js */
   if(!(c&&typeof c.use==='function')&&window.GHStore){let d=null;try{d=await GHStore.connect()}catch(e){console.error(e)}if(d){db=d;mode='cloud';subscribe();return}}
   mode='local';COLS.forEach(k=>S[k]=lsGet(k));ready=true;render()}
 function subscribe(){const done=new Set();
   const timer=setTimeout(()=>{if(done.size<COLS.length){ready=true;note('Still reaching your saved league. What you see may be incomplete; edits are paused until it loads.');render()}},10000);
   COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S[c]=o;
-    if(!snap.metadata.fromCache&&!done.has(c)){done.add(c);if(done.size===COLS.length){clearTimeout(timer);ready=true;if(noteMsg.startsWith('Still'))note('')}}
+    if(!snap.metadata.fromCache&&!done.has(c)){done.add(c);if(done.size===COLS.length){clearTimeout(timer);ready=true;if(noteMsg.startsWith('Still'))note('');pjResume()}}
     schedule()},e=>{note('Lost the connection to your saved league ('+(e&&e.code||'error')+'). Reload to reconnect.')}))}
 
 /* ---------- league model ---------- */
@@ -1686,7 +1604,7 @@ const pvNow=()=>ptab()==='tend'?'Tendencies':V.pview==='Tendencies'?'Overview':V
 function vPlayers(){const m=meta(),tab=ptab(),views=['Overview','Hot zones',...AG.map(a=>a[0]),'Badges'];
   const seg=(act,opts,cur)=>`<div class="seg" role="tablist">${opts.map(([v,l])=>`<button role="tab" aria-selected="${v===cur}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
   const intro={stats:`League stats for ${esc(SZ())}. Sort by any column and open a player for his full card.`,ratings:'Every player’s ratings and badges. Sort by any column, switch the column set, and open a player for the full card.',tend:'Suggested shot tendencies from each player’s real NBA numbers, with games played in recent seasons.'}[tab];
-  const btns=tab==='stats'?`<button data-act="gsImport">Import Stats</button>`:tab==='ratings'?`<button data-act="ratings">Sync Ratings</button>${(n=>n&&!snapFor(SZ())?`<button data-act="ctReview">Contract decisions (${n})</button>`:'')(ctDueList().length)}<button class="ghost" data-act="new-player">Add player</button>`:`<a class="btn ghost" href="#updates">Open the Tendency Updater</a>`;
+  const btns=tab==='stats'?`<button data-act="gsImport">Import Stats</button>`:tab==='ratings'?`<button data-act="ratingsGo">Update Ratings</button><button class="ghost" data-act="ratings">Other ways to update</button>${(n=>n&&!snapFor(SZ())?`<button data-act="ctReview">Contract decisions (${n})</button>`:'')(ctDueList().length)}<button class="ghost" data-act="new-player">Add player</button>`:`<a class="btn ghost" href="#updates">Open the Tendency Updater</a>`;
   return `<div class="in pad">${needData()}<div class="head"><div><h1>Players</h1><p class="muted">${intro}</p></div><div class="btns">${btns}</div></div>
   <div style="margin-bottom:14px">${seg('ptab',PTABS,tab)}</div>
   <div class="filters"><input type="search" placeholder="Find a player" value="${esc(V.rq)}" data-inp="r-q" aria-label="Find a player" style="flex:2 1 220px"><select data-chg="p-team" aria-label="Team">${teamOpts(V.pteam,{all:true,fa:true})}</select><select data-chg="p-pos" aria-label="Position">${opt('','All positions',V.ppos)}${POSO.map(p=>opt(p,p,V.ppos)).join('')}</select>${tab==='ratings'?`<select data-chg="p-view" aria-label="Columns">${views.map(v=>opt(v,v==='Overview'?'Columns: overview':'Columns: '+v.toLowerCase(),pvNow())).join('')}</select>`:''}${tab==='stats'?`<select data-chg="s-view" aria-label="Columns">${Object.keys(STV).map(v=>opt(v,'Columns: '+v.toLowerCase(),sview())).join('')}</select>${seg('sPh',[['rs','Regular season'],['po','Playoffs']],V.sph==='po'?'po':'rs')}${seg('sK',[['pg','Per game'],['p36','Per 36']],V.sk==='p36'?'p36':'pg')}${V.sph!=='po'?`<button class="${V.sq?'':'ghost'}" data-act="sQual" aria-pressed="${!!V.sq}" title="Only players with ${QUAL_GP}+ games played, the cutoff for awards">Qualified</button>`:''}`:''}</div>
@@ -2633,25 +2551,24 @@ function rupTeam(c,f){const doc=RUP(c),ro=roster(c),rows=doc&&doc.rows||{},u=TI(
     ${ok.length?`<p class="small" style="margin-top:8px"><b>Up to date:</b> ${ok.map(x=>esc(x.p.name)).join(', ')}</p>`:''}${none.length&&doc?`<p class="small muted" style="margin-top:4px"><b>Not read from 2kratings:</b> ${none.map(x=>esc(x.p.name)).join(', ')}${doc.miss&&doc.miss.length?' (no 2kratings page found for '+doc.miss.map(esc).join(', ')+')':''}</p>`:''}</section>`}
 function vRup(){const m=meta(),f=m.focus,codes=rupCodes(),opp=codes.find(c=>c!==f)||'',mine=V.rupMine!==false,up=c=>TI(c).updates||{},n=codes.reduce((a,c)=>a+roster(c).length,0),list=m.shoes2k||[];
   const oppSel=`<label class="fld"><span>Tonight's opponent</span><select data-chg="rupOpp">${opt('','Choose a team',opp)}${tt_().filter(t=>t.code!==f).sort((a,b)=>a.city.localeCompare(b.city)).map(t=>opt(t.code,`${t.city} ${t.name}${up(t.code).ratings?' (updated '+fmtMD(up(t.code).ratings)+')':''}`,opp)).join('')}</select></label>`;
-  const get=V.dk==='app'?`<button data-act="rupRun"${codes.length?'':' disabled'}>Get the Latest Ratings and Shoes (${n} players)</button><button class="ghost" data-act="rupLast"${codes.length?'':' disabled'}>Use the Last Scrape</button>`:`<label class="btn ghost" style="cursor:pointer">Import a ratings file<input type="file" accept=".json,.xlsx" data-chg="rupFile" hidden></label>`;
+  const get=`<button data-act="rupRun"${codes.length?'':' disabled'}>Get the latest ratings${n?` (${n} players)`:''}</button><label class="btn ghost" style="cursor:pointer">Import a ratings file<input type="file" accept=".json,.xlsx" data-chg="rupFile" hidden></label>`;
   const shoes=`<details class="box" style="margin-top:12px"><summary>Shoes: ${list.length?`${list.length} shoes in your 2K27 list`:'add your 2K27 shoe list'}</summary>
-    <p class="muted small" style="margin:6px 0 8px">2kratings doesn't track shoes, so they come from the game logs on <a href="https://www.colendri.com" target="_blank" rel="noopener">Colendri</a>: the brand and model (not the colorway) each player wore in his last 10 games. Getting the latest ratings reads them too, or use Find Shoes on its own; both run in the desktop app on your PC. If you add your 2K27 shoe list (from screenshots of the game's shoe menu, or pasted one per line), each player's latest model is matched to it.</p>
+    <p class="muted small" style="margin:6px 0 8px">2kratings doesn't track shoes, so they come from the game logs on <a href="https://www.colendri.com" target="_blank" rel="noopener">Colendri</a>: the brand and model (not the colorway) each player wore in his last 10 games. Find Shoes shows how to read them on your PC. If you add your 2K27 shoe list (from screenshots of the game's shoe menu, or pasted one per line), each player's latest model is matched to it.</p>
     <div class="row"><label class="fld"><span>Screenshots of 2K27's shoe menu</span><input type="file" id="shImg" accept="image/*" multiple></label><div class="fld"><span>&nbsp;</span><button class="ghost" data-act="shRead">Read the Screenshots</button></div></div>
     <label class="fld"><span>Or paste the list</span><textarea id="shList" placeholder="Nike Kobe 6 Protro&#10;adidas AE 2">${esc(list.join('\n'))}</textarea></label>
     <div class="btns" style="margin:8px 0 4px"><button class="ghost" data-act="shSave">Save the List</button></div><div id="shOut"></div></details>`;
   return `<div class="in pad">${needData()}<div class="head"><div><h1>Ratings Update Helper</h1><p class="muted">Before a game: pull the latest 2kratings numbers for tonight's opponent and your team, then work through only what changed, in the order 2K's Edit Player screens list it: attributes, badges, hot zones and shoes. Tick a player once he's done in your save; the tracker takes the new numbers so the next check starts from there.</p></div></div>
   <section class="card" style="margin-bottom:16px"><div class="row" style="align-items:end">${oppSel}<label class="chk" style="margin-bottom:8px"><input type="checkbox" data-chg="rupMine"${mine?' checked':''}> Include the ${esc(tshort(f))}</label></div>
     <div class="btns" style="margin-top:4px">${get}<button class="ghost" data-act="shFind"${codes.length?'':' disabled'}>Find Shoes</button></div>
-    <p class="legend" style="margin:6px 0 0">${V.dk==='app'?`Reads only these players' 2kratings pages (a few seconds each), so it's much quicker than a full sync, then their shoes from Colendri.`:`Getting ratings automatically runs your 2kratings scraper from the desktop app on your PC; here you can import the ratings.json it saves.`}</p>${V.dk==='app'?'':`<div style="margin-top:10px">${dkPanel('players')}</div>`}${shoes}</section>
+    <p class="legend" style="margin:6px 0 0">One press reads these players' 2kratings pages, usually in under a minute. You can keep using the app while it runs.</p>${shoes}</section>
   ${codes.map(c=>rupTeam(c,f)).join('')||emptyBox('Pick tonight’s opponent.','Its roster and yours show up here with every change to make.')}
   <section class="card"><h2>Update tracker</h2><p class="legend" style="margin:2px 0 8px">When each team was last updated in your 2K save. Click a team to check it.</p><div class="scroll"><table class="rtab"><thead><tr><th class="l">Team</th><th>Ratings</th><th>Badges</th><th>Hot zones</th><th>Tend.</th><th>Playoffs</th></tr></thead><tbody>${['R','F'].flatMap(c=>[0,1,2].flatMap(d=>tt_().filter(t=>t.conf===c&&t.div===d))).map(t=>{const u=up(t.code);return `<tr class="click${codes.includes(t.code)?' hi':''}" data-act="rupPick" data-code="${t.code}"><td class="l">${esc(t.name)}</td><td>${esc(fmtMD(u.ratings)||'—')}</td><td>${esc(fmtMD(u.badges)||'—')}</td><td>${esc(fmtMD(u.hz)||'—')}</td><td>${esc(fmtMD(u.tend)||'—')}</td><td>${u.playoffs?'✓':''}</td></tr>`}).join('')}</tbody></table></div></section></div>`}
 const rupStampT=c=>{const t=clone(S.teams[c]||{});t.updates={...(t.updates||{}),ratings:md(),badges:md(),hz:md()};put('teams',c,t)};
 const rupKeep=()=>{try{localStorage.setItem('mynba-rup-opp',V.rupOpp||'')}catch(e){}};C.rupOpp=t=>{V.rupOpp=t.value;rupKeep();render()};C.rupMine=t=>{V.rupMine=t.checked;render()};
 A.rupPick=d=>{const f=meta().focus;if(d.code!==f){V.rupOpp=d.code;rupKeep()}else V.rupMine=true;render();scrollTo(0,0)};
 A.goRup=d=>{const f=meta().focus;if(d.code&&d.code!==f){V.rupOpp=d.code;rupKeep()}location.hash='rup'};
-A.rupRun=()=>{if(!guard())return;const codes=rupCodes(),sl=[...new Set(codes.flatMap(c=>roster(c).map(p=>kslug(p.name))))];if(!sl.length)return toast('No players on these rosters');
-  runJob('ratings',['--players',sl.join(',')],`Reading ${sl.length} players from 2kratings`,(j)=>{closeModal();rupSave(j,codes);setTimeout(()=>shRun(codes),50)})};
-A.rupLast=async()=>{const k=await dkFull();if(!k)return;try{if(!HELP.dir)await helperReady(k);const j=JSON.parse(await k.fs.readFile(jobPath('ratings.json'),'utf8'));rupSave(j,rupCodes())}catch(e){toast('No earlier scrape found on this PC')}};
+A.rupRun=()=>{if(!guard())return;const codes=rupCodes(),sl=[...new Set(codes.flatMap(c=>roster(c).map(p=>kslug(p.name))))].filter(Boolean);if(!sl.length)return toast('No players on these rosters');
+  ghPull(`Reading ${sl.length} players from 2kratings`,{players:sl.join(',')},{mode:'rup',codes})};
 C.rupFile=async t=>{const f=t.files&&t.files[0];if(!f||!guard())return;try{let j;if(/\.xlsx$/i.test(f.name)){const X=await loadXLSX(),wb=X.read(await f.arrayBuffer(),{type:'array'});j=xlsxToScrape(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}))}else j=JSON.parse(await f.text());
   if(!j||!j.players)return toast('That is not a ratings file from the helper');rupSave(j,rupCodes())}catch(e){toast('Could not read that file')}finally{t.value=''}};
 A.rupDone=d=>{if(!guard())return;const p=S.players[d.id];if(!p)return;const L=((RUP(d.c)||{}).rows||{})[bare(p.name)];rupApply(d.id,L);
@@ -2672,16 +2589,22 @@ A.shRead=async(d,btn)=>{const files=[...(($('#shImg')||{}).files||[])],out=$('#s
   for(let i=0;i<files.length;i++){out.textContent=`Reading screenshot ${i+1} of ${files.length}…`;try{const img=await gsShrink(files[i]),r=await sm('This is a screenshot of the shoe selection menu in NBA 2K27. List every shoe name you can read, with its brand, exactly as the game shows it. Reply with JSON only: {"shoes":["Brand Model", ...]}',{images:[img],modelTier:'default'});
     const t=String(r&&r.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');JSON.parse(t.slice(a,b+1)).shoes.forEach(s=>{s=String(s||'').trim().slice(0,60);if(s)got.add(s)})}catch(e){if(e&&(e.code==='not_granted'||e.code==='declined')){btn.disabled=false;out.textContent='Claude wasn’t allowed to read the screenshots.';return}bad++}}
   btn.disabled=false;const l=[...got];$('#shList').value=l.join('\n');out.textContent=`${l.length} shoes in the list${bad?`; ${bad} screenshot${bad===1?'':'s'} couldn't be read`:''}. Check it, then Save the List.`};
-function shRun(codes){const ps=(codes||rupCodes()).flatMap(c=>roster(c));if(!ps.length)return toast('No players on these rosters');
-  const arg=ps.map(p=>String(p.name).replace(/[|=]/g,' ')+(p.shoe&&p.shoe.url?'='+p.shoe.url:'')).join('|');
-  runJob('shoes',['--players',arg],`Reading shoes for ${ps.length} players from Colendri`,j=>{closeModal();shSaveJ(j,ps)})}
+/* Colendri turns GitHub's computers away and a web page can't read it either, so shoes are read by the helper script on your PC */
+A.shFind=()=>{if(!guard())return;const ps=rupCodes().flatMap(c=>roster(c));if(!ps.length)return toast('No players on these rosters');
+  const arg=ps.map(p=>String(p.name).replace(/[|="$`]/g,' ')+(p.shoe&&/^\/[\w\/.-]+$/.test(p.shoe.url||'')?'='+p.shoe.url:'')).join('|');SHC=`irm https://tantacl.github.io/mynba-tracker/mynba_tools.py -OutFile "$HOME\\Downloads\\mynba_tools.py"; py "$HOME\\Downloads\\mynba_tools.py" shoes --out "$HOME\\Downloads\\shoes.json" --players "${arg}"`;
+  openModal(`<h2>Find Shoes</h2><p class="muted" style="margin-bottom:10px">Colendri doesn't let GitHub's computers in, so this one runs on your PC with Python. It reads the last 10 games of ${ps.length} players.</p>
+  <ol class="steps"><li>Copy the command, paste it into PowerShell and press Enter. It downloads the helper script, reads the shoes and says "done" when it finishes.</li><li>Import the shoes.json it leaves in Downloads.</li></ol>
+  <div class="btns" style="margin:12px 0 14px"><button data-act="shCopy">Copy the command</button><label class="btn ghost" style="cursor:pointer">Import the shoes file<input type="file" accept=".json" data-chg="shFile" hidden></label></div>
+  <div class="mbar"><button class="ghost" data-act="close">Close</button></div>`)};
+let SHC='';
+A.shCopy=async()=>{try{await navigator.clipboard.writeText(SHC);toast('Command copied')}catch(e){toast('Could not copy here')}};
+C.shFile=async t=>{const f=t.files&&t.files[0];if(!f||!guard())return;try{const j=JSON.parse(await f.text());if(!j||j.source!=='colendri'||!j.players)return toast('That is not a shoes file from the helper');closeModal();shSaveJ(j,Object.values(rupCodes()).flatMap(c=>roster(c)))}catch(e){toast('Could not read that file')}finally{t.value=''}};
 /* the last 10 games → distinct models, newest first, with games and last date */
 function shSaveJ(j,ps){const by=new Map(ps.map(p=>[bare(p.name),p]));let n=0;
   (j.players||[]).forEach(x=>{const p=by.get(bare(x.name||''));if(!p||!S.players[p.id])return;const g=(x.games||[]).filter(e=>e&&e.m),m=new Map();
     g.forEach(e=>{const k=String(e.m).slice(0,60);if(!m.has(k))m.set(k,{m:k,n:0,d:e.d||''});m.get(k).n++});if(!m.size)return;
     const worn=[...m.values()].slice(0,4),o=clone(S.players[p.id]);o.shoe={src:'colendri',url:String(x.url||'').slice(0,120),worn,last:(g[0]||{}).d||'',at:Date.now()};put('players',p.id,o);n++});
   const miss=(j.failed||[]).map(f=>f.name).filter(Boolean);toast(`Shoes for ${n} player${n===1?'':'s'}${miss.length?` · not on Colendri: ${miss.slice(0,4).join(', ')}${miss.length>4?'…':''}`:''}`)}
-A.shFind=()=>{if(!guard())return;shRun()};
 A.unmask=(d,b)=>{POT_SHOW.add(d.k);const s=document.createElement('span');s.className='potv';s.textContent=d.v;b.replaceWith(s)};
 A.player=d=>playerCard(d.id);
 A.coach=d=>coachCard(d.n);
@@ -2986,12 +2909,12 @@ A['del-player']=(d,b)=>{if(!arm(b))return;del('players',d.id);closeModal();toast
 let RT=[];
 const twoK=code=>{const t=team(code);return t?'https://www.2kratings.com/teams/'+kslug(t.city+' '+t.name):'https://www.2kratings.com/'};
 A.ratings=()=>{if(!guard())return;const c=V.pteam&&V.pteam!=='ALL'&&V.pteam!=='FA'?V.pteam:meta().focus;
-  openModal(`<h2>Sync Ratings From 2kratings</h2>
-  <div class="card dkc" style="margin-bottom:14px"><h3>Automatic: your scraper</h3><p class="muted small" style="margin:4px 0 10px">Runs your 2kratings scraper: Chrome opens on your PC and reads every player page, then overall, potential, attributes and badges update for every matching player in your league.</p>${dkPanel('players')}</div>
-  <div class="card dkc" style="margin-bottom:14px"><h3>Import a file</h3><p class="muted small" style="margin:4px 0 8px">The ratings.json the helper saves, or the 2k_ratings.xlsx your original script writes.</p><input type="file" accept=".json,.xlsx" data-chg="impFile" data-k="players" aria-label="Ratings file"></div>
-  <details class="box"><summary>Copy and paste one page instead</summary><p class="muted" style="margin:6px 0 12px">Team pages update overalls; a single player's page also brings in every attribute and badge.</p>
+  openModal(`<h2>Other Ways to Update Ratings</h2>
+  <div class="card dkc" style="margin-bottom:14px"><h3>Automatic</h3><p class="muted small" style="margin:4px 0 10px">Reads 2kratings for you, then updates the overall, potential, attributes, badges and hot zones of every matching player. It works from your phone or your PC.</p><div class="row" style="align-items:end"><label class="fld"><span>Teams</span><select id="rkScope">${opt('','All 30 teams (about 4 minutes)','')}${SLUGS.slice().sort((a,b)=>a[1].localeCompare(b[1])).map(([sl,n])=>opt(sl,n+' only (under a minute)','')).join('')}</select></label><div class="fld"><span>&nbsp;</span><button data-act="ratingsGo" data-pick="1">Update Ratings</button></div></div>${RSL?`<div class="btns" style="margin:4px 0 0"><button class="ghost sm" data-act="rsView">See the last update</button></div>`:''}</div>
+  <div class="card dkc" style="margin-bottom:14px"><h3>Import a file</h3><p class="muted small" style="margin:4px 0 8px">The ratings.json the helper script saves, or the 2k_ratings.xlsx your original script writes.</p><input type="file" accept=".json,.xlsx" data-chg="impFile" data-k="players" aria-label="Ratings file"><details style="margin-top:10px"><summary class="small">Run the scraper on your PC instead</summary><p class="muted small" style="margin:8px 0">A backup in case GitHub can't reach 2kratings. It needs Python, Selenium and Chrome. Save the script to your Downloads folder, run <code>py mynba_tools.py ratings --out ratings.json</code> there, then choose the ratings.json above.</p><button class="ghost sm" data-act="pyDl">Download the helper script</button></details></div>
+  <details class="box"><summary>Copy and paste one page instead</summary><p class="muted" style="margin:6px 0 12px">Team pages update overalls only.</p>
   <div class="row"><label class="fld"><span>Team</span><select id="syT" data-chg="syT">${teamOpts(c)}</select></label><div class="fld"><span>&nbsp;</span><a class="btn ghost" id="syLink" href="${twoK(c)}" target="_blank" rel="noopener">Open on 2kratings ↗</a></div></div>
-  <ol class="steps"><li>Open the team page (or any player's page, or the full player list).</li><li>Press Ctrl+A then Ctrl+C to copy the whole page.</li><li>Paste it below and read it.</li></ol>
+  <ol class="steps"><li>Open the team page (or the full player list).</li><li>Press Ctrl+A then Ctrl+C to copy the whole page.</li><li>Paste it below and read it.</li></ol>
   <label class="fld"><span>Pasted page</span><textarea id="rtIn" placeholder="Paste the whole page here"></textarea></label>
   <label class="chk"><input type="checkbox" id="syStamp" checked> Mark this team's ratings as updated today</label>
   <div class="btns" style="margin-bottom:14px"><button data-act="rtParse">Read The Paste</button></div><div id="rtOut" style="margin-bottom:14px"></div></details>
@@ -3008,7 +2931,7 @@ A.rtParse=async(d,btn)=>{const txt=$('#rtIn').value,rows=parseRatings(txt);
       const attrs={};Object.entries(j.attrs||{}).forEach(([k,v])=>{if(AL[k]&&isFinite(+v))attrs[k]=+v});const bd={};Object.entries(j.badges||{}).forEach(([k,v])=>{v=String(v).toUpperCase();if(BT.includes(v))bd[String(k).slice(0,40)]=v});
       PP={j,p,attrs,bd};const ch=p?Object.entries(attrs).filter(([k,v])=>(p.r||{})[k]!==v):[];
       $('#rtOut').innerHTML=`<p style="margin-bottom:8px"><b>${esc(j.name)}</b> · ${esc(j.ovr||'—')} OVR · ${Object.keys(attrs).length} attributes · ${Object.keys(bd).length} badges</p>${p?`<p class="muted" style="margin-bottom:8px">On the ${esc(tshort(p.team||'FA'))} in your league. Overall ${esc(p.ovr||'—')} → ${esc(j.ovr||p.ovr)}. ${ch.length} attributes change${ch.length?': '+ch.slice(0,12).map(([k,v])=>`${esc(AL[k])} ${esc((p.r||{})[k]??'—')}→${v}`).join(', ')+(ch.length>12?'…':''):''}.</p>`:`<p class="muted" style="margin-bottom:8px">Not in your league yet; applying adds him as a free agent.</p>`}<div class="mbar"><button class="ghost" data-act="close">Cancel</button><button data-act="rtApplyOne">Apply</button></div>`}
-    catch(e){btn.disabled=false;$('#rtOut').innerHTML=emptyBox('Could not read that player page.',e&&e.message==='none'?'Reading a player page needs Claude, which is not available here. Team pages still work.':'Try copying the page again.')}
+    catch(e){btn.disabled=false;$('#rtOut').innerHTML=emptyBox('Could not read that player page.',e&&e.message==='none'?'Only team pages can be pasted here. Use Update Ratings for attributes and badges.':'Try copying the page again.')}
     return}
   RTP(rows)};
 A.rtApplyOne=()=>{if(!PP)return;const {j,p,attrs,bd}=PP,id=p?p.id:pid(j.name),o=p?clone(S.players[id]):{name:j.name,team:'FA',contract:'',notes:'',r:{},b:{},hist:[]};
@@ -3034,74 +2957,68 @@ A.rtApply=()=>{let n=0;const d=today();
   const st=$('#syStamp'),tc=$('#syT');if(st&&st.checked&&tc&&team(tc.value)){const t=clone(S.teams[tc.value]);t.updates={...(t.updates||{}),ratings:md()};put('teams',tc.value,t)}
   closeModal();toast(n?`Updated ${n} players`:'Nothing to update')};
 
-/* ---------- desktop helper: runs your Python scrapers on your Windows PC ---------- */
+/* ---------- automatic pulls: ratings are read on GitHub's computers (pull.py, run by the data repo's workflow); stats come straight from ESPN ---------- */
 const curSeasonEnd=()=>{const d=new Date();return d.getMonth()>=8?d.getFullYear()+1:d.getFullYear()};
 const seasonTag=y=>`${y-1}-${String(y).slice(2)}`;
 const PYTOOLS=()=>($('#pyTools')||{}).textContent||'';
-const HELP={dir:'',sep:'\\',script:'',py:null,win:true};
 const SLUGS=TEAMS.map(([c,city,name])=>[kslug(city+' '+name),name]);
-async function dkFull(){const d=dkP?await dkP:null;return d&&d.fs&&d.childProcess?d:null}
-async function dkInit(){const d=dkP?await dkP:null;let st='unavailable';
-  if(d&&d.fs){st='app';try{const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');g.fillStyle='#16131d';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();g.fillStyle='#4a22b5';g.beginPath();g.arc(128,128,92,0,7);g.fill();g.fillStyle='#fff';[[66,104,52],[98,74,108],[130,58,140],[162,82,92],[194,108,40]].forEach(([x,y,h])=>{g.beginPath();g.roundRect(x-11,y,22,h,11);g.fill()});d.app.dock.setIcon(cv.toDataURL('image/png')).catch(()=>{})}catch(e){}}
-  else if(d&&d.install){try{st=await d.install.state()}catch(e){}}
-  V.dk=st;if(ready)render()}
-/* the box that offers automatic sync: the run button in the desktop app, an install button where Claude offers one, else how to get it */
-function dkPanel(kind){const st=V.dk;
-  if(st==='app'){if(kind==='stats'){const y=curSeasonEnd();return `<div class="row"><label class="fld"><span>Season</span><select id="stSeason">${[y,y-1,y-2].map(x=>opt(x,seasonTag(x),y)).join('')}</select></label><div class="fld"><span>&nbsp;</span><button data-act="stRun">Pull Stats From Basketball Reference</button></div></div><p class="legend" style="margin:0">Games, FGA/36 and 3PA/36 for every player; the Shot and 3PT tendency suggestions update as soon as it's saved. Takes about ten seconds.</p>`}
-    return `<div class="row">${kind==='players'?`<label class="fld"><span>Teams</span><select id="rkScope"><option value="">All 30 teams (about 30–40 minutes)</option>${SLUGS.slice().sort((a,b)=>a[1].localeCompare(b[1])).map(([s,n])=>`<option value="${s}">${esc(n)} only</option>`).join('')}</select></label>`:''}<div class="fld"><span>&nbsp;</span><div class="btns" style="margin:0"><button data-act="rkRun" data-mode="${kind}">Run The 2kratings Scraper</button><button class="ghost" data-act="rkLast" data-mode="${kind}">Use The Last Scrape</button></div></div></div><p class="legend" style="margin:0">Needs Python and Google Chrome on this PC. The first run installs the Python packages it needs. Leave the Chrome window alone while it works; you can keep using this app.</p>`}
-  const how=st==='available'?`<button data-act="dkInstall">Install As Desktop App</button>`:st==='installed'?`<button data-act="dkOpen">Open The Desktop App</button>`:'';
-  return `<p style="margin-bottom:8px">${kind==='stats'?'Pulling stats':'The scraper'} runs from the tracker’s desktop app on your Windows PC, which can run Python for you. ${st==='available'||st==='installed'?'':'On your PC, open this tracker in the Claude desktop app and choose <b>Install as app</b>, then use this button there.'}</p><div class="btns" style="margin:0">${how}<button class="ghost" data-act="pyDl">Download The Helper Script</button></div>`}
-A.dkInstall=async()=>{const d=dkP?await dkP:null;if(!d||!d.install)return;try{const r=await d.install.request();if(r==='installed')toast('Installing: open MyNBA League Tracker from your apps when it finishes');V.dk=await d.install.state().catch(()=>V.dk);render()}catch(e){toast('Could not start the install')}};
-A.dkOpen=async()=>{const d=dkP?await dkP:null;try{await d.install.open()}catch(e){toast('Open MyNBA League Tracker from your apps')}};
 /* saves a text file: through Claude when the tracker runs there, else as an ordinary browser download */
 async function saveFile(filename,data,type){const dl=dlP?await dlP:null;if(dl){try{await dl.save({filename,data});return true}catch(e){if(e&&e.code==='declined')return null}}
   try{const u=URL.createObjectURL(new Blob([data],{type:type||'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=filename;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){return false}}
 async function saveOrCopy(filename,data,type,what){const r=await saveFile(filename,data,type);if(r===null)return;if(r){toast('Saved '+filename);return}try{await navigator.clipboard.writeText(data);toast(`This browser blocked the download, so the ${what} was copied to your clipboard`)}catch(e){toast(`Could not save the ${what} here`)}}
 A.pyDl=()=>saveOrCopy('mynba_tools.py',PYTOOLS(),'text/x-python;charset=utf-8','script');
 
-const JOB={on:false,log:[]};
-const jobPath=n=>HELP.dir+HELP.sep+n;
-async function helperReady(d){
-  if(!HELP.dir){HELP.win=(await d.os.platform())==='win32';HELP.sep=HELP.win?'\\':'/';HELP.dir=(await d.os.homedir())+HELP.sep+'MyNBA Tracker';HELP.script=jobPath('mynba_tools.py')}
-  await d.fs.mkdir(HELP.dir,{recursive:true});await d.fs.writeFile(HELP.script,PYTOOLS(),'utf8');
-  if(!HELP.py){for(const [b,a] of HELP.win?[['py',['-3']],['python',[]],['python3',[]]]:[['python3',[]],['python',[]]]){let v='';try{const c=await spawnLines(d,[...a,'--version'],l=>{v+=l},b);if(c===0&&/Python 3/i.test(v)){HELP.py=[b,a];break}}catch(e){}}}
-  if(!HELP.py)throw new Error('NOPY');
-  let miss=['selenium','pandas','requests','basketball_reference_web_scraper'];
-  await spawnLines(d,[...HELP.py[1],HELP.script,'check'],l=>{const m=/^@@(\{.*\})\s*$/.exec(l);if(m){try{miss=JSON.parse(m[1]).missing||[]}catch(e){}}});return miss}
-function spawnLines(d,args,onLine,bin){return new Promise(res=>{let out='',err='',fin=false,p;try{p=d.childProcess.spawn(bin||HELP.py[0],args,{cwd:HELP.dir})}catch(e){onLine('Could not start: '+(e&&e.message||e),true);return res(-1)}JOB.proc=p;
-  const feed=(chunk,isErr)=>{let b=(isErr?err:out)+chunk;const ls=b.split(/\r?\n/);b=ls.pop();ls.forEach(l=>{if(l.trim())onLine(l,isErr)});if(isErr)err=b;else out=b};
-  p.stdout.on('data',c=>feed(String(c),false));p.stderr.on('data',c=>feed(String(c),true));
-  const end=code=>{if(fin)return;fin=true;if(out.trim())onLine(out,false);if(err.trim())onLine(err,true);JOB.proc=null;res(code)};
-  p.on('error',e=>{onLine('Could not start: '+(e&&e.message||e),true);end(-1)});p.on('close',c=>end(c));p.on('exit',c=>setTimeout(()=>end(c),400))})}
-function jobLog(l){JOB.log.push(String(l).slice(0,400));if(JOB.log.length>300)JOB.log.splice(0,JOB.log.length-300);jobUpd()}
-function jobEvent(l,isErr){const m=/^@@(\{.*\})\s*$/.exec(l);if(!m)return jobLog(l);let e;try{e=JSON.parse(m[1])}catch(x){return jobLog(l)}
-  if(e.t==='team'){const n=(SLUGS.find(s=>s[0]===e.team)||[,e.team])[1];JOB.status=`${n} (${e.i} of ${e.n})`;JOB.prog=(e.i-1)/e.n;JOB.teamN=e.n;JOB.teamI=e.i}
-  else if(e.t==='player'){JOB.count=(JOB.count||0)+1;JOB.detail=`${e.name} ${e.ovr||''}`;if(JOB.teamN)JOB.prog=(JOB.teamI-1+e.j/e.m)/JOB.teamN}
-  else if(e.t==='fail'){JOB.fails=(JOB.fails||0)+1;jobLog('Skipped '+e.url+': '+e.msg)}
-  else if(e.t==='log')jobLog(e.msg);else if(e.t==='error'){JOB.err=e.msg;jobLog('Error: '+e.msg)}else if(e.t==='done'){JOB.prog=1}
-  jobUpd()}
-function jobUpd(){const b=$('#jobBar');if(b){b.hidden=!JOB.on;if(JOB.on)b.innerHTML=`<span class="spin" aria-hidden="true"></span><span><b>${esc(JOB.label)}</b> · ${esc(JOB.status||'')}${JOB.count?` · ${JOB.count} players`:''}</span><button class="sm" data-act="jobView">View</button>`}
+const JOB={on:false,log:[]},PJK='mynba-pull',PJMAX=60*60000,nap=ms=>new Promise(r=>setTimeout(r,ms));
+const pjGet=()=>{try{return JSON.parse(localStorage.getItem(PJK)||'null')}catch(e){return null}},pjSet=j=>{try{j?localStorage.setItem(PJK,JSON.stringify(j)):localStorage.removeItem(PJK)}catch(e){}};
+function jobUpd(){const b=$('#jobBar');if(b){b.hidden=!JOB.on&&!JOB.fin;if(JOB.on)b.innerHTML=`<span class="spin" aria-hidden="true"></span><span><b>${esc(JOB.label)}</b> · ${esc(JOB.status||'')}${JOB.count?` · ${JOB.count} players`:''}</span><button class="sm" data-act="jobView">View</button>`;else if(JOB.fin)b.innerHTML=`<span>${esc(JOB.fin)}</span><button class="sm" data-act="jobView">View</button><button class="sm" data-act="jobHide" aria-label="Dismiss">✕</button>`}
   const box=$('#jobBox');if(box)box.innerHTML=jobBody()}
 function jobBody(){return `<p style="margin-bottom:6px"><b>${esc(JOB.status||'')}</b>${JOB.detail?` <span class="muted">· ${esc(JOB.detail)}</span>`:''}</p><div class="prog dk" aria-hidden="true"><i style="width:${((JOB.prog||0)*100).toFixed(1)}%"></i></div>
-  <p class="small muted" style="margin:6px 0">${JOB.count?JOB.count+' players read':''}${JOB.fails?` · ${JOB.fails} pages skipped`:''}</p><pre class="joblog">${esc(JOB.log.slice(-60).join('\n'))}</pre>`}
-A.jobView=()=>openModal(`<h2>${esc(JOB.label||'Helper')}</h2><div id="jobBox">${jobBody()}</div><div class="mbar">${JOB.on?'<button class="ghost danger" data-act="jobStop">Stop</button>':''}<button data-act="close">${JOB.on?'Hide (Keeps Running)':'Close'}</button></div>`,true);
-A.jobStop=async()=>{JOB.stopped=true;if(JOB.proc)try{await JOB.proc.kill()}catch(e){}jobLog('Stopping…')};
-async function runJob(kind,args,label,done){const d=await dkFull();if(!d)return toast('This runs in the desktop app on your PC');if(JOB.on)return A.jobView();
-  Object.assign(JOB,{on:true,kind,label,log:[],status:'Getting ready…',detail:'',prog:0,count:0,fails:0,err:'',stopped:false,proc:null,teamN:0});jobUpd();A.jobView();
-  try{const miss=await helperReady(d),need=(kind==='ratings'?['selenium']:kind==='shoes'?[]:['basketball_reference_web_scraper','pandas','requests']).filter(x=>miss.includes(x));
-    if(need.length){JOB.status='Installing Python packages (one time)…';jobLog('Installing '+need.join(', '));
-      const c=await spawnLines(d,[...HELP.py[1],'-m','pip','install','--user','--upgrade',...need,...(need.includes('pandas')?['lxml']:[])],l=>jobLog(l));if(c!==0)throw new Error('PIP')}
-    const tmp=jobPath(kind+'-'+Date.now()+'.json'),fin=jobPath(kind+'.json');JOB.status='Starting…';jobUpd();
-    const code=await spawnLines(d,[...HELP.py[1],HELP.script,kind,...args,'--out',tmp],jobEvent);
-    const txt=await d.fs.readFile(tmp,'utf8').catch(()=>null);if(!txt)throw new Error(JOB.stopped?'STOP':JOB.err||'The helper stopped before saving anything (exit '+code+')');
-    await d.fs.writeFile(fin,txt,'utf8').catch(()=>{});const j=JSON.parse(txt);JOB.on=false;JOB.status=JOB.stopped?'Stopped; partial results saved':'Done';jobUpd();done(j,JOB.stopped||code!==0)}
-  catch(e){JOB.on=false;const m=e&&e.message||String(e);
-    JOB.status=m==='NOPY'?'Python 3 is not installed on this PC. Install it from python.org (tick “Add python.exe to PATH”), then run this again.':m==='PIP'?'Installing the Python packages failed; the log below says why.':m==='STOP'?'Stopped before any player was saved.':'Stopped: '+m;jobLog(JOB.status);jobUpd();if(!$('#jobBox'))A.jobView()}}
-A.stRun=()=>{const y=+(($('#stSeason')||{}).value||curSeasonEnd());runJob('stats',['--season',String(y)],'Pulling '+seasonTag(y)+' stats',j=>{closeModal();saveStatsJson(j)})};
-A.pullStats=()=>{if(!guard())return;if(V.dk==='app')return runJob('stats',['--season',String(curSeasonEnd())],'Pulling '+seasonTag(curSeasonEnd())+' stats',j=>{closeModal();saveStatsJson(j)});A.addStats()};
-A.rkRun=d=>{if(!guard())return;const sc=d.mode==='players'?(($('#rkScope')||{}).value||''):'';
-  runJob('ratings',sc?['--teams',sc]:[],'Syncing 2kratings'+(sc?': '+(SLUGS.find(s=>s[0]===sc)||[,''])[1]:''),(j,partial)=>scrapeDone(j,d.mode,partial))};
-A.rkLast=async d=>{const k=await dkFull();if(!k)return;try{if(!HELP.dir)await helperReady(k);const j=JSON.parse(await k.fs.readFile(jobPath('ratings.json'),'utf8'));scrapeDone(j,d.mode)}catch(e){toast('No earlier scrape found on this PC')}};
+  <p class="small muted" style="margin:6px 0">${JOB.count?JOB.count+' players read':''}${JOB.fails?` · ${JOB.fails} pages skipped`:''}</p>${JOB.log.length?`<pre class="joblog">${esc(JOB.log.slice(-60).join('\n'))}</pre>`:''}`}
+A.jobView=()=>{if(!JOB.on&&JOB.fin&&JOB.ok){JOB.fin='';jobUpd();return A.rsView()}if(!JOB.on){JOB.fin='';jobUpd()}
+  openModal(`<h2>${esc(JOB.label||'Pull')}</h2>${JOB.on?`<p class="muted small" style="margin-bottom:10px">${JOB.act&&JOB.act.mode==='players'?'When this finishes, your players update by themselves. ':''}You can close this and keep using the app. If you leave, it carries on and finishes the next time you open the app on this device.</p>`:''}<div id="jobBox">${jobBody()}</div><div class="mbar">${JOB.on?'<button class="ghost danger" data-act="jobStop">Cancel</button>':''}<button data-act="close">${JOB.on?'Hide (keeps running)':'Close'}</button></div>`,true)};
+A.jobHide=()=>{JOB.fin='';jobUpd()};
+A.jobStop=()=>{JOB.on=false;JOB.id='';pjSet(null);jobUpd();closeModal();toast('Pull canceled. Nothing was changed.')};
+function jobFail(m){JOB.on=false;pjSet(null);JOB.ok=false;JOB.status='Stopped: '+m+' Nothing was changed.';JOB.detail='';JOB.count=JOB.fails=0;JOB.fin=$('#jobBox')?'':JOB.label+' stopped';jobUpd();const b=$('#jobBox');if(b)A.jobView()}
+const jobInit=j=>Object.assign(JOB,{on:true,id:j.id,label:j.label,act:j.act,log:[],status:'Asking GitHub to start…',detail:'',prog:0,count:0,fails:0,fin:'',ok:false});
+/* starts a pull: GitHub runs the scraper and leaves its progress and results where every signed-in device can read them */
+async function ghPull(label,req,act){if(JOB.on)return A.jobView();if(!(window.GHStore&&GHStore.active))return toast('Automatic pulls need GitHub Sync. Turn it on in Setup.');
+  const j={id:uid(),label,act,at:Date.now()};jobInit(j);jobUpd();A.jobView();
+  try{await GHStore.askPull({id:j.id,...req})}catch(e){return jobFail(e.message)}
+  if(JOB.id!==j.id)return;pjSet(j);pjWatch(j)}
+/* picks up a pull this device started before the page was closed */
+function pjResume(){const j=pjGet();if(!j||JOB.on)return;if(!j.id||Date.now()-j.at>PJMAX)return pjSet(null);if(!(window.GHStore&&GHStore.active))return;jobInit(j);JOB.status='Checking on the pull…';jobUpd();pjWatch(j)}
+async function pjWatch(j){const mine=()=>JOB.on&&JOB.id===j.id;let bad=0,seen=0,chg=Date.now(),first=true;
+  for(;;){await nap(first?500:4000);first=false;if(!mine())return;
+    try{const s=await GHStore.pullFile(j.id+'.status.json');bad=0;if(!mine())return;
+      if(!s){const w=Date.now()-j.at;if(w>12*60000)return jobFail('GitHub didn’t start the pull. Try again in a few minutes.');JOB.status=w>75000?'Waiting for a free computer at GitHub…':'Starting a computer at GitHub (about 20 seconds)…';jobUpd();continue}
+      if(s.seen!==seen){seen=s.seen;chg=Date.now()}
+      const tm=s.team&&(SLUGS.find(x=>x[0]===s.team)||[,s.team])[1];
+      JOB.status=s.state==='running'&&tm?`${tm} (${s.i} of ${s.n})`:s.status||'';JOB.detail=s.detail||'';JOB.prog=s.prog||0;JOB.count=s.count||0;JOB.fails=s.fails||0;JOB.log=s.log||[];
+      if(s.state==='error')return jobFail(s.error||'The scraper stopped.');
+      if(s.state==='done'){const d=await GHStore.pullFile(j.id+'.json');if(!mine())return;if(!d)return jobFail('The results are missing. Run it again.');
+        JOB.on=false;JOB.prog=1;pjSet(null);const open=!!$('#jobBox');jobUpd();return pjDone(j.act||{},d,open)}
+      if(Date.now()-chg>5*60000)return jobFail('GitHub’s computer stopped answering. Run it again.');jobUpd()}
+    catch(e){if(!mine())return;if(e.auth||++bad>25)return jobFail(e.message);JOB.status='Trying to reach GitHub again…';jobUpd()}}}
+/* a finished pull: open says its progress window is showing */
+function pjDone(act,j,open){const rows=scrapeRows(j),shut=()=>{if(open)closeModal()};if(!rows.length)return jobFail('No players were read.');
+  if(act.mode==='rup'){shut();return rupSave(j,act.codes||[])}
+  if(act.mode==='pool'){const {a,u,n}=poolMerge(rows);shut();return toast(`${PS().target} list: added ${a}, updated ${u}. ${n} players.`)}
+  const fl=(j.failed||[]).length;if(fl>10&&fl>rows.length*.15){if(open||$('#modal').hidden)return ratingsReview(j,rows,true);RSP={j,rows};JOB.fin='Ratings read, but many pages were skipped';JOB.ok=true;return jobUpd()}
+  const r=ratingsApply(rows,{stamp:true,pool:true});const ix=nameIndex();RSL={...r,t:Date.now(),at:j.at,fl:j.failed||[],nw:rows.filter(x=>!ix.get(bare(x.name)))};rslKeep();
+  if(open)A.rsView();else{JOB.fin=`Ratings updated: ${r.n} players`;JOB.ok=true;jobUpd()}}
+A.ratingsGo=d=>{if(!guard())return;const sc=d.pick?($('#rkScope')||{}).value||'':'',n=sc&&(SLUGS.find(x=>x[0]===sc)||[,''])[1];ghPull(sc?`Updating the ${n}`:'Updating All 30 Teams',sc?{teams:sc}:{},{mode:'players'})};
+/* games and shot volume for every NBA player, from ESPN's public stats feed (FGA/36 and 3PA/36 from season totals) */
+const ESPNT={GS:'GSW',NO:'NOP',NY:'NYK',SA:'SAS',UTAH:'UTA',WSH:'WAS'};
+const ESPNN={'Ronald Holland II':'Ron Holland','Trevon Scott':'Tre Scott'}; // ESPN's name → the usual one
+async function espnStats(y){const out=[];for(let pg=1,pages=1;pg<=pages&&pg<20;pg++){
+    const r=await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&page=${pg}&limit=1000&season=${y}&seasontype=2`);if(!r.ok)throw new Error('ESPN answered '+r.status);
+    const j=await r.json(),H={};pages=(j.pagination||{}).pages||1;(j.categories||[]).forEach(c=>H[c.name]=c.names||[]);
+    (j.athletes||[]).forEach(a=>{const v={},A0=a.athlete||{};(a.categories||[]).forEach(c=>(H[c.name]||[]).forEach((n,i)=>{v[n]=+(c.values||[])[i]}));const mp=v.minutes,per=x=>Math.round(x*360/mp)/10;
+      if(mp>0&&A0.displayName&&isFinite(v.fieldGoalsAttempted)&&isFinite(v.threePointFieldGoalsAttempted))out.push({name:ESPNN[A0.displayName]||A0.displayName,team:ESPNT[A0.teamShortName]||A0.teamShortName||'',gp:Math.round(v.gamesPlayed)||0,fga36:per(v.fieldGoalsAttempted),tpa36:per(v.threePointFieldGoalsAttempted)})})}
+  if(out.length<100)throw new Error('ESPN has no stats for that season yet');return {source:'ESPN',season:y,players:out}}
+async function statsGo(y,btn){if(!guard())return;if(btn)btn.disabled=true;toast(`Pulling ${seasonTag(y)} stats…`);try{const j=await espnStats(y);if($('#stSeason'))closeModal();saveStatsJson(j)}catch(e){toast(e instanceof TypeError?'Can’t reach ESPN. Check your internet connection.':'Could not pull the stats: '+e.message)}finally{if(btn)btn.disabled=false}}
+A.stRun=(d,b)=>statsGo(+(($('#stSeason')||{}).value||curSeasonEnd()),b);
+A.pullStats=(d,b)=>statsGo(curSeasonEnd(),b);
 function scrapeDone(j,mode,partial){const rows=scrapeRows(j);if(!rows.length)return toast('The scrape has no players in it');
   if(mode==='pool'){const {a,u,n}=poolMerge(rows);closeModal();toast(`${PS().target} list: added ${a}, updated ${u}. ${n} players.`);return}
   ratingsReview(j,rows,partial)}
@@ -3115,7 +3032,10 @@ function scrapeRows(j){return (j.players||[]).map(p=>{const r={},b={};Object.ent
 /* 2kratings category ratings → OUT, INS, PLY, DEF, REB, ATH */
 const CAT2K={'outside scoring':'OUT','inside scoring':'INS','playmaking':'PLY','defense':'DEF','defending':'DEF','rebounding':'REB','athleticism':'ATH'};
 function catCodes(c){const o={};Object.entries(c||{}).forEach(([k,v])=>{const x=CAT2K[norm(k)]||(Object.values(CAT2K).includes(k)?k:null);if(x&&v!==''&&isFinite(+v))o[x]=+v});return Object.keys(o).length?o:null}
-let RS=null;
+let RS=null,RSP=null; // RSP: a patchy pull waiting for your OK
+/* the last automatic update, for its summary and Undo. Kept on this device for 3 days, so closing the app doesn't lose it */
+const RSLK='mynba-rsl';let RSL=null;try{RSL=JSON.parse(localStorage.getItem(RSLK)||'null');if(RSL&&!(Date.now()-RSL.t<3*864e5)){RSL=null;localStorage.removeItem(RSLK)}}catch(e){}
+const rslKeep=()=>{try{localStorage.removeItem(RSLK);if(RSL&&!RSL.undone)localStorage.setItem(RSLK,JSON.stringify(RSL))}catch(e){}};
 function ratingsReview(j,rows,partial){const idx=nameIndex(),m=rows.map(r=>({...r,p:idx.get(bare(r.name))})),inL=m.filter(r=>r.p),nw=m.filter(r=>!r.p),ch=inL.filter(r=>+r.p.ovr!==r.ovr).sort((a,b)=>Math.abs(b.ovr-(+b.p.ovr||0))-Math.abs(a.ovr-(+a.p.ovr||0)));RS={m,j};
   const fl=j.failed||[],when=j.at?new Date(j.at):null;
   openModal(`<h2>2kratings Sync Results</h2><p class="muted" style="margin-bottom:10px">${rows.length} players from ${(j.teams||[]).length||'the'} team pages${when&&!isNaN(when)?', read '+esc(when.toLocaleString()):''}.${partial?' <b>The run stopped early, so this is a partial scrape.</b>':''}</p>
@@ -3127,12 +3047,26 @@ function ratingsReview(j,rows,partial){const idx=nameIndex(),m=rows.map(r=>({...
   <label class="chk"><input type="checkbox" id="rsStamp" checked> Mark ratings and badges as updated today for teams with updated players</label>
   ${fl.length?`<details class="box" style="margin-top:10px"><summary>Skipped pages (${fl.length})</summary><ul class="small">${fl.map(f=>`<li>${esc(f.url)}: ${esc(f.error||'')}</li>`).join('')}</ul></details>`:''}
   <div class="mbar"><button class="ghost" data-act="close">Not Now</button><button data-act="rsApply">Apply</button></div>`,true)}
-A.rsApply=()=>{if(!RS||!guard())return;const d=today(),teams=new Set(),addNew=$('#rsNew')&&$('#rsNew').checked;let n=0,a=0;
-  RS.m.forEach(r=>{if(r.p){const o=clone(S.players[r.p.id]);if(r.ovr!==+o.ovr){o.ovr=r.ovr;o.hist=[...(o.hist||[]),{d,ovr:r.ovr}].slice(-20)}if(Object.keys(r.r).length)o.r={...(o.r||{}),...r.r};if(Object.keys(r.b).length)o.b=r.b;if(r.pot)o.pot=r.pot;if(r.arch)o.arch=r.arch;if(r.ht)o.ht=r.ht;if(r.cat)o.cat=r.cat;if(r.hz)o.hz=r.hz;if(r.pos&&!o.pos)o.pos=r.pos;put('players',r.p.id,o);n++;if(team(o.team))teams.add(o.team)}
-    else if(addNew){put('players',pid(r.name),{name:r.name,team:'FA',pos:r.pos,ovr:r.ovr,pot:r.pot,arch:r.arch||'',ht:r.ht||'',...(r.cat?{cat:r.cat}:{}),...(r.hz?{hz:r.hz}:{}),contract:'',notes:'',r:r.r,b:r.b,hist:[{d,ovr:r.ovr}]});a++}});
-  if($('#rsStamp')&&$('#rsStamp').checked)teams.forEach(c=>{const t=clone(S.teams[c]);t.updates={...(t.updates||{}),ratings:md(),badges:md()};put('teams',c,t)});
-  if($('#rsPool')&&$('#rsPool').checked)poolMerge(RS.m);
+const RATF=['ovr','hist','r','b','pot','arch','ht','cat','hz','pos'];
+/* writes scraped rows onto your players. Nobody changes team. Returns what changed, and the old values for Undo */
+function ratingsApply(rows,o){const idx=nameIndex(),d=today(),teams=new Set(),was={p:{},t:{}},ch=[];let n=0,a=0;const pick=x=>Object.fromEntries(RATF.filter(k=>k in x).map(k=>[k,x[k]]));
+  rows.forEach(r=>{const p=idx.get(bare(r.name));if(p){const x=clone(S.players[p.id]);if(!(p.id in was.p))was.p[p.id]=clone(pick(x));if(r.ovr!==+x.ovr){ch.push({id:p.id,name:x.name,team:x.team,a:+x.ovr||0,b:r.ovr});x.ovr=r.ovr;x.hist=[...(x.hist||[]),{d,ovr:r.ovr}].slice(-20)}if(Object.keys(r.r).length)x.r={...(x.r||{}),...r.r};if(Object.keys(r.b).length)x.b=r.b;if(r.pot)x.pot=r.pot;if(r.arch)x.arch=r.arch;if(r.ht)x.ht=r.ht;if(r.cat)x.cat=r.cat;if(r.hz)x.hz=r.hz;if(r.pos&&!x.pos)x.pos=r.pos;put('players',p.id,x);n++;if(team(x.team))teams.add(x.team)}
+    else if(o.add){put('players',pid(r.name),{name:r.name,team:'FA',pos:r.pos,ovr:r.ovr,pot:r.pot,arch:r.arch||'',ht:r.ht||'',...(r.cat?{cat:r.cat}:{}),...(r.hz?{hz:r.hz}:{}),contract:'',notes:'',r:r.r,b:r.b,hist:[{d,ovr:r.ovr}]});a++}});
+  if(o.stamp)teams.forEach(c=>{const t=clone(S.teams[c]),u=t.updates||{};was.t[c]={ratings:u.ratings,badges:u.badges,none:!t.updates};t.updates={...u,ratings:md(),badges:md()};put('teams',c,t)});
+  if(o.pool)poolMerge(rows);ch.sort((x,y)=>!x.a-!y.a||Math.abs(y.b-y.a)-Math.abs(x.b-x.a)||x.name.localeCompare(y.name));return {n,a,ch,was}}
+A.rsApply=()=>{if(!RS||!guard())return;const on=k=>!!($(k)&&$(k).checked),{n,a}=ratingsApply(RS.m,{add:on('#rsNew'),stamp:on('#rsStamp'),pool:on('#rsPool')});
   closeModal();toast(`Updated ${n} player${n===1?'':'s'}${a?`, added ${a} free agent${a===1?'':'s'}`:''}`)};
+/* the summary after an automatic update */
+A.rsView=()=>{if(RSP){const x=RSP;RSP=null;return ratingsReview(x.j,x.rows,true)}const L=RSL;if(!L)return;const when=L.at?new Date(L.at):null,up=L.ch.filter(x=>x.a&&x.b>x.a).length,fst=L.ch.filter(x=>!x.a).length;
+  openModal(`<h2>${L.undone?'Update Undone':'Ratings Updated'}</h2><p class="muted" style="margin-bottom:10px">${L.undone?'Your players have their earlier ratings back.':`Overall, potential, attributes, badges and hot zones now match 2kratings${when&&!isNaN(when)?', read '+esc(when.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):''}. Nobody changed team.`}</p>${L.undone?'':`
+  <div class="sumrow" style="margin:0 0 12px"><div><b>${L.n}</b><span>Players updated</span></div><div><b>${up}</b><span>Overalls up</span></div><div><b>${L.ch.length-up-fst}</b><span>Overalls down</span></div>${fst?`<div><b>${fst}</b><span>Newly rated</span></div>`:''}${L.fl.length?`<div><b>${L.fl.length}</b><span>Pages skipped</span></div>`:''}</div>
+  ${L.ch.length?`<div class="scroll" style="max-height:300px;overflow:auto;margin-bottom:12px"><table class="stack"><thead><tr><th class="l">Player</th><th class="l">Team</th><th>Was</th><th>Now</th></tr></thead><tbody>${L.ch.map(x=>`<tr><td class="l">${esc(x.name)}</td><td class="l">${esc(tshort(x.team||'FA'))}</td><td>${x.a||'—'}</td><td><b class="${x.b>x.a?'up':'down'}">${x.b}</b></td></tr>`).join('')}</tbody></table></div>`:'<p style="margin-bottom:12px">No overalls changed.</p>'}
+  ${L.nw.length&&!L.undone?`<p class="small" style="margin-bottom:10px">${L.nw.length} player${L.nw.length===1?' on 2kratings isn’t':'s on 2kratings aren’t'} in your league. <button class="ghost sm" data-act="rsAdd">${L.nw.length===1?'Add as a free agent':'Add them as free agents'}</button></p>`:''}
+  ${L.fl.length?`<details class="box" style="margin-bottom:10px"><summary>Skipped pages (${L.fl.length})</summary><ul class="small">${L.fl.map(f=>`<li>${esc(f.url)}: ${esc(f.error||'')}</li>`).join('')}</ul></details>`:''}`}
+  <div class="mbar">${L.undone?'':'<button class="ghost danger" data-act="rsUndo" data-label="Undo the update">Undo the update</button>'}<button data-act="close">Done</button></div>`,true)};
+A.rsAdd=()=>{if(!guard()||!RSL)return;const {a}=ratingsApply(RSL.nw,{add:true});RSL.nw=[];rslKeep();A.rsView();toast(`Added ${a} free agent${a===1?'':'s'}`)};
+A.rsUndo=(d,b)=>{if(!guard()||!RSL||RSL.undone||!arm(b))return;Object.entries(RSL.was.p).forEach(([id,o])=>{if(!S.players[id])return;const x=clone(S.players[id]);RATF.forEach(k=>{if(k in o)x[k]=o[k];else delete x[k]});put('players',id,x)});
+  Object.entries(RSL.was.t).forEach(([c,u])=>{const t=clone(S.teams[c]);t.updates={...(t.updates||{})};['ratings','badges'].forEach(k=>{if(u[k])t.updates[k]=u[k];else delete t.updates[k]});if(u.none&&!Object.keys(t.updates).length)delete t.updates;put('teams',c,t)});RSL.undone=true;rslKeep();A.rsView();toast('Ratings put back')};
 
 /* files the helper (or your original script) saved */
 function xlsxToScrape(rows){return {source:'2k_ratings.xlsx',players:rows.map(o=>{const attrs={},badges={};Object.entries(o).forEach(([k,v])=>{if(/^badge:/i.test(k)){if(v)badges[k.replace(/^badge:\s*/i,'')]=v}else if(!/^(player|position|overall|potential)$/i.test(k))attrs[k]=v});
@@ -3149,7 +3083,7 @@ C.impFile=async t=>{const f=t.files&&t.files[0],k=t.dataset.k;if(!f||!guard())re
 
 /* stats */
 A.addStats=()=>{if(!guard())return;const y=curSeasonEnd();openModal(`<h2>Stats Seasons</h2>
-  <div class="card dkc" style="margin-bottom:14px"><h3>Pull ${esc(seasonTag(y))} automatically</h3>${dkPanel('stats')}</div>
+  <div class="card dkc" style="margin-bottom:14px"><h3>Pull ${esc(seasonTag(y))} automatically</h3><div class="row" style="align-items:end"><label class="fld"><span>Season</span><select id="stSeason">${[y,y-1,y-2].map(x=>opt(x,seasonTag(x),y)).join('')}</select></label><div class="fld"><span>&nbsp;</span><button data-act="stRun">Pull Stats</button></div></div><p class="legend" style="margin:0">Games, FGA/36 and 3PA/36 for every NBA player, from ESPN. It takes a few seconds, and the Shot and 3PT tendency suggestions update as soon as it's saved.</p></div>
   <div class="card dkc" style="margin-bottom:14px"><h3>Import a file</h3><p class="muted small" style="margin:4px 0 8px">The stats file the helper script saves (stats.json), or a CSV with Player, GP, FGA/36 and 3PA/36 columns.</p><input type="file" accept=".json,.csv,.txt" data-chg="impFile" data-k="stats" aria-label="Stats file"></div>
   <details class="box"><summary>Paste a table instead</summary><p class="muted" style="margin-bottom:10px">Paste a per-36 table from NBA.com stats (or a spreadsheet) with a header row. It needs columns for player, games, FGA and 3PA; team is optional. Adding a label that already exists replaces it.</p>
   <div class="row"><label class="fld"><span>Season label</span><input id="stL" placeholder="2026" value="${new Date().getFullYear()}"></label></div><label class="fld"><span>Pasted table</span><textarea id="stIn" placeholder="Player&#9;Team&#9;GP&#9;FGA&#9;3PA"></textarea></label>
@@ -3605,7 +3539,7 @@ function pRosters(){const ck=PC(),ts=pTeamsOrdered(),all=plist().filter(p=>team(
 function pPool(){const ps=PS(),{res,P}=portMatch(),ids=Object.keys(res).filter(id=>S.players[id]&&team(S.players[id].team)),by=st=>ids.filter(id=>res[id].st===st);
   const fz=by('fuzzy'),ms=by('missing'),odd=[...by('skip'),...by('create')],ok=by('exact').length+by('manual').length;
   const who=id=>{const p=S.players[id];return `<b>${esc(p.name)}</b> <span class="muted small">${esc(tshort(p.team))} · ${esc(p.ovr||'—')}</span>`};
-  return `<div class="card dkc" style="margin-bottom:16px"><h2>Load the ${esc(ps.target)} players automatically</h2><p class="muted small" style="margin:4px 0 10px">Runs your 2kratings scraper on all 30 team pages and fills this list with every player's overall and position. A ratings sync from the Players page can fill it too.</p>${dkPanel('pool')}<div class="row" style="margin-top:10px"><label class="fld"><span>Or import a file (ratings.json or 2k_ratings.xlsx)</span><input type="file" accept=".json,.xlsx" data-chg="impFile" data-k="pool"></label></div></div>
+  return `<div class="card dkc" style="margin-bottom:16px"><h2>Load the ${esc(ps.target)} players automatically</h2><p class="muted small" style="margin:4px 0 10px">Reads all 30 team pages on 2kratings and fills this list with every player's overall and position, in about 4 minutes. Update Ratings on the Players page fills it too.</p><div class="btns" style="margin:0"><button data-act="poolGo">Load All Players</button></div><div class="row" style="margin-top:10px"><label class="fld"><span>Or import a file (ratings.json or 2k_ratings.xlsx)</span><input type="file" accept=".json,.xlsx" data-chg="impFile" data-k="pool"></label></div></div>
   <div class="split"><div class="card"><h2>Or paste ${esc(ps.target)} pages</h2><ol class="steps" style="margin-top:8px"><li>On <a href="https://www.2kratings.com/" target="_blank" rel="noopener">2kratings.com</a>, open the ${esc(ps.target)} full player list, or go team by team.</li><li>Select the whole page (Ctrl+A), copy and paste it here. Each paste adds to the list, so do as many pages as you need.</li><li>Include free agents and rookies if you can: the board uses this list to tell you where each player sits when sorted by overall.</li></ol>
     <label class="fld"><span>Pasted page</span><textarea id="poolIn" placeholder="Paste a 2kratings page"></textarea></label>
     <div class="btns"><button data-act="poolAdd">Add to the list</button>${P.list.length?`<button class="ghost danger" data-act="poolClear" data-label="Clear the list">Clear the list</button>`:''}</div></div>
@@ -3716,6 +3650,7 @@ A.rosterAdd=d=>{if(!guard())return;const inp=$(`input[data-enter="rosterAdd"][da
 A.prefill=d=>{const i=$(`input[data-enter="rosterAdd"][data-code="${d.code}"]`);if(i){i.value=d.n;i.focus()}};
 function poolMerge(rows){const cur=new Map(poolList().list.map(p=>[p.key,{...p}]));let a=0,u=0;rows.forEach(r=>{const k=bare(r.name),o=cur.get(k);if(o){o.ovr=r.ovr;if(r.pos)o.pos=r.pos;u++}else{cur.set(k,{key:k,name:r.name,ovr:r.ovr,pos:r.pos||''});a++}});
   put('port','pool',{label:PS().target,at:Date.now(),rows:[...cur.values()].map(p=>[p.name,p.ovr,p.pos].join('\t'))});return {a,u,n:cur.size}}
+A.poolGo=()=>{if(guard())ghPull('Loading the '+PS().target+' players',{},{mode:'pool'})};
 A.poolAdd=()=>{if(!guard())return;const rows=parseRatings($('#poolIn').value);if(!rows.length)return toast('No players with ratings found in that paste');
   const {a,u,n}=poolMerge(rows);$('#poolIn').value='';toast(`Added ${a}, updated ${u}. The list has ${n} players.`)};
 A.poolClear=(d,b)=>{if(!arm(b)||!guard())return;del('port','pool');toast('List cleared')};

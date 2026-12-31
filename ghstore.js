@@ -40,6 +40,10 @@ async function listing(){const r=await gh('/contents/'+DIR);
   if(r.status===404){const q=await gh('');if(!q.ok)throw ghErr(q,'opening the repo');return {}}   // repo reachable, no data yet
   if(!r.ok)throw ghErr(r,'listing your data');const out={};
   for(const f of await r.json()){const m=/^(.+)\.json$/.exec(f.name);if(m&&f.type==='file')out[m[1]]=f.sha}return out}
+/* one-click pulls: the data repo's "Pull ratings" workflow runs the scraper when asked, and leaves its progress and results on
+   that repo's pulls branch. Both need only the token's Contents permission. */
+async function askPull(req){const r=await gh('/dispatches',{method:'POST',body:JSON.stringify({event_type:'mynba-pull',client_payload:req})});if(!r.ok)throw ghErr(r,'starting the pull')}
+async function pullFile(name){const r=await gh(`/contents/${name}?ref=pulls`,{},1);if(r.status===404)return null;if(!r.ok)throw ghErr(r,'reading the pull');return r.json()}
 async function blob(sha){const r=await gh('/git/blobs/'+sha,{},1);if(!r.ok)throw ghErr(r,'reading your data');const t=await r.text();return t.trim()?JSON.parse(t):{}}
 /* bring the cache up to date with GitHub; returns the collections whose contents changed */
 async function pull(){const L=await listing(),changed=[];
@@ -132,6 +136,6 @@ async function connect(){if(cfg&&cfg.local)return null;
       if(typeof document!=='undefined'){const go=await new Promise(r=>{const n=document.getElementById('main');if(n)n.innerHTML=`<div style="padding:24px"><h2>Can’t reach GitHub</h2><p style="margin:8px 0 14px">${e.message}</p><button id="ghRetry">Try Again</button></div>`;const b=document.getElementById('ghRetry');if(b)b.onclick=()=>r(1)});if(go)continue}
       throw e}}}
 
-const G={connect,flush,poll,setup:()=>openSetup('',false),get active(){return !!(cfg&&cfg.token&&ready)},get repo(){return cfg&&cfg.repo},get pending(){return Object.keys(outbox).length},_cache:cache,_fmt:fmt,_setCfg:c=>{cfg=c}};
+const G={connect,flush,poll,askPull,pullFile,setup:()=>openSetup('',false),get active(){return !!(cfg&&cfg.token&&ready)},get repo(){return cfg&&cfg.repo},get pending(){return Object.keys(outbox).length},_cache:cache,_fmt:fmt,_setCfg:c=>{cfg=c}};
 if(typeof window!=='undefined')window.GHStore=G;if(typeof module!=='undefined')module.exports=G;
 })();
